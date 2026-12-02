@@ -8,11 +8,7 @@ Projeto da **atividade substitutiva da Pós Tech em Arquitetura de Sistemas .NET
 
 ## Arquitetura
 
-```mermaid
-flowchart LR
-    A["Produtor .NET"] -->|"Envia a mensagem via MassTransit"| B["RabbitMQ"]
-    B -->|"Entrega a mensagem via MassTransit"| C["Consumidor .NET"]
-```
+![Fluxo assíncrono da Fase 4. O produtor .NET envia uma mensagem pelo MassTransit ao RabbitMQ, que a encaminha ao consumidor .NET para processamento.](docs/images/fluxo-mensageria.png)
 
 | Componente | Responsabilidade prevista |
 | --- | --- |
