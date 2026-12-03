@@ -1,0 +1,49 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: produtor
+spec:
+  clusterIP: None
+  selector:
+    app: produtor
+  ports:
+    - name: http
+      port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: produtor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: produtor
+  template:
+    metadata:
+      labels:
+        app: produtor
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: produtor
+          image: fiap-fase4-produtor
+          imagePullPolicy: IfNotPresent
+          args:
+            - Produtor.Api.dll
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: rabbitmq-conexao
+            - secretRef:
+                name: rabbitmq-credenciais
+          env:
+            - name: RabbitMq__ConnectionName
+              value: fiap-produtor
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 2

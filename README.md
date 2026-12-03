@@ -2,7 +2,7 @@
 
 Projeto da **atividade substitutiva da Pós Tech em Arquitetura de Sistemas .NET com Azure — FIAP 5NETT**. A proposta é demonstrar a comunicação assíncrona entre dois microsserviços .NET usando MassTransit e RabbitMQ.
 
-[Arquitetura](#arquitetura) · [Execução local](#execução-local) · [Validação](#validação) · [Demonstração em vídeo](#demonstração-em-vídeo)
+[Arquitetura](#arquitetura) · [Execução local](#execução-local) · [Validação](#validação) · [Kubernetes](#kubernetes-no-docker-desktop) · [Demonstração em vídeo](#demonstração-em-vídeo)
 
 **Estado atual.** A tela envia as notas e acompanha o resultado pelo identificador da solicitação. A API produtora envia a mensagem pelo MassTransit, e a consumidora lê a fila `processar-resultados`, calcula a média e grava o resultado em SQLite.
 
@@ -145,6 +145,65 @@ Use um Compose de teste com os serviços prontos e a fila `processar-resultados`
 5. Execute `docker compose logs produtor consumidor` e procure pelo mesmo ID na confirmação do produtor e na gravação do consumidor.
 
 Para conferir casos adicionais, informe **11** e **8** e confirme que a tela impede o envio. Depois, envie **6,99** e **7** e confira a média **6,995** e a situação **Reprovado**.
+
+## Kubernetes no Docker Desktop
+
+Os [manifestos em `k8s/`](k8s/) reutilizam o Dockerfile das três aplicações e as executam no namespace `fiap-fase4`. O RabbitMQ roda em um StatefulSet. O Job `topologia` provisiona a fila durável `processar-resultados`. O RabbitMQ e o SQLite têm volumes persistentes próprios. O consumidor usa uma réplica para gravar no SQLite.
+
+Os Services do produtor, do consumidor e do RabbitMQ são headless. O DNS interno aponta diretamente para os pods prontos. O acesso à tela e ao painel usa `port-forward` no endereço local.
+
+### Subir o ambiente
+
+Com o Kubernetes ativado no Docker Desktop e o armazenamento de imagens `containerd` habilitado, execute da raiz do repositório.
+
+```sh
+docker --context desktop-linux build --build-arg PROJETO=Produtor.Api -t fiap-fase4-produtor:k8s .
+docker --context desktop-linux build --build-arg PROJETO=Consumidor.Api -t fiap-fase4-consumidor:k8s .
+docker --context desktop-linux build --build-arg PROJETO=Frontend -t fiap-fase4-frontend:k8s .
+kubectl --context docker-desktop apply -f k8s/namespace.yaml
+```
+
+Crie as credenciais do RabbitMQ como um Secret no primeiro uso. As execuções seguintes reutilizam as credenciais do namespace.
+
+```sh
+(
+  set -e
+  credenciais=$(kubectl --context docker-desktop -n fiap-fase4 get secret rabbitmq-credenciais --ignore-not-found -o name)
+  if [ -z "$credenciais" ]; then
+    senha=$(openssl rand -hex 24)
+    printf 'RabbitMq__User=fiap\nRabbitMq__Pass=%s\n' "$senha" |
+      kubectl --context docker-desktop -n fiap-fase4 create secret generic rabbitmq-credenciais --from-env-file=/dev/stdin
+  fi
+)
+kubectl --context docker-desktop apply -k k8s
+kubectl --context docker-desktop -n fiap-fase4 wait --for=condition=complete job/topologia --timeout=300s
+kubectl --context docker-desktop -n fiap-fase4 rollout status deployment --timeout=120s
+kubectl --context docker-desktop -n fiap-fase4 get pods,deployments,pvc
+```
+
+Aguarde os Deployments estarem prontos. Em dois terminais, mantenha estes encaminhamentos ativos.
+
+```sh
+kubectl --context docker-desktop -n fiap-fase4 port-forward svc/frontend 5084:8080
+kubectl --context docker-desktop -n fiap-fase4 port-forward svc/rabbitmq 15674:15672
+```
+
+O frontend abre em <http://127.0.0.1:5084> e o painel do RabbitMQ em <http://127.0.0.1:15674>. Entre no painel com o usuário `fiap`. Consulte a senha abaixo e faça o login antes de iniciar a gravação.
+
+```sh
+kubectl --context docker-desktop -n fiap-fase4 get secret rabbitmq-credenciais \
+  -o jsonpath='{.data.RabbitMq__Pass}' | base64 -d
+```
+
+Ao reconstruir uma imagem, use uma nova tag no build e em `k8s/kustomization.yaml` para que o nó busque a revisão nova. Se a imagem do consumidor ou a configuração de conexão do Job mudar, exclua o Job `topologia` antes de reaplicar os manifestos para recriá-lo.
+
+### Ensaio com zero e uma réplica
+
+1. Confirme que a fila `processar-resultados` está vazia e que os serviços estão prontos.
+2. Execute `kubectl --context docker-desktop -n fiap-fase4 scale deployment/consumidor --replicas=0`. Aguarde `kubectl --context docker-desktop -n fiap-fase4 get pods -l app=consumidor` indicar que o pod saiu.
+3. Envie **6** e **8** pela tela. Confira na aba de rede o retorno `202` e anote o ID. A tela mostra **Consulta indisponível** e a fila mostra `Ready = 1`.
+4. Execute `kubectl --context docker-desktop -n fiap-fase4 scale deployment/consumidor --replicas=1` e aguarde `kubectl --context docker-desktop -n fiap-fase4 rollout status deployment/consumidor --timeout=120s`.
+5. Selecione **Consultar novamente**. Confira o mesmo ID, a média **7**, a situação **Aprovado** e `Ready = 0` e `Unacked = 0` no painel. Procure o ID nos logs com `kubectl --context docker-desktop -n fiap-fase4 logs deployment/produtor` e `kubectl --context docker-desktop -n fiap-fase4 logs deployment/consumidor`.
 
 ## Demonstração em vídeo
 

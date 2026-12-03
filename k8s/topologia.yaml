@@ -1,0 +1,26 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: topologia
+spec:
+  backoffLimit: 5
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      containers:
+        - name: topologia
+          image: fiap-fase4-consumidor
+          imagePullPolicy: IfNotPresent
+          args:
+            - Consumidor.Api.dll
+            - --RabbitMq:SomenteTopologia=true
+          envFrom:
+            - configMapRef:
+                name: rabbitmq-conexao
+            - secretRef:
+                name: rabbitmq-credenciais
+          env:
+            - name: RabbitMq__ConnectionName
+              value: fiap-topologia

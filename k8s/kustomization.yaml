@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: fiap-fase4
+resources:
+  - namespace.yaml
+  - rabbitmq.yaml
+  - topologia.yaml
+  - produtor.yaml
+  - consumidor.yaml
+  - frontend.yaml
+configMapGenerator:
+  - name: rabbitmq-conexao
+    literals:
+      - RabbitMq__Host=rabbitmq
+      - RabbitMq__Port=5672
+      - RabbitMq__VHost=/
+images:
+  - name: fiap-fase4-produtor
+    newTag: k8s
+  - name: fiap-fase4-consumidor
+    newTag: k8s
+  - name: fiap-fase4-frontend
+    newTag: k8s

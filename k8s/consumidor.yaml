@@ -1,0 +1,74 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: consumidor
+spec:
+  clusterIP: None
+  selector:
+    app: consumidor
+  ports:
+    - name: http
+      port: 8080
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dados-resultados
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: consumidor
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: consumidor
+  template:
+    metadata:
+      labels:
+        app: consumidor
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1654
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: consumidor
+          image: fiap-fase4-consumidor
+          imagePullPolicy: IfNotPresent
+          args:
+            - Consumidor.Api.dll
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: rabbitmq-conexao
+            - secretRef:
+                name: rabbitmq-credenciais
+          env:
+            - name: RabbitMq__ConnectionName
+              value: fiap-consumidor
+            - name: Resultados__Banco
+              value: /dados/resultados.sqlite3
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 2
+          volumeMounts:
+            - name: dados-resultados
+              mountPath: /dados
+      volumes:
+        - name: dados-resultados
+          persistentVolumeClaim:
+            claimName: dados-resultados
