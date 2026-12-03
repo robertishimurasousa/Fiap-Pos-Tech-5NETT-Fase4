@@ -32,8 +32,11 @@ services:
     environment:
       <<: *rabbitmq-aplicacao
       RabbitMq__ConnectionName: fiap-consumidor
+      Resultados__Banco: /dados/resultados.sqlite3
     ports:
       - "127.0.0.1:${FASE4_CONSUMIDOR_PORTA:-5082}:8080"
+    volumes:
+      - dados-resultados:/dados
     depends_on:
       topologia:
         condition: service_completed_successfully
@@ -76,3 +79,4 @@ services:
 
 volumes:
   dados-rabbitmq:
+  dados-resultados:

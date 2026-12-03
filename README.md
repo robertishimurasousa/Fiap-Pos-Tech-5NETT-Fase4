@@ -4,7 +4,7 @@ Projeto da **atividade substitutiva da Pós Tech em Arquitetura de Sistemas .NET
 
 [Arquitetura](#arquitetura) · [Execução local](#execução-local) · [Validação](#validação) · [Demonstração em vídeo](#demonstração-em-vídeo)
 
-**Estado atual.** A API produtora aceita solicitações e as envia ao RabbitMQ pelo MassTransit. Na inicialização do Compose, o serviço `topologia` prepara a fila durável `processar-resultados` e encerra. O cálculo e a consulta do resultado entram no próximo incremento.
+**Estado atual.** A API produtora envia as solicitações pelo MassTransit. A consumidora lê a fila `processar-resultados`, calcula a média, grava o resultado em SQLite e permite a consulta por ID. O formulário e o acompanhamento pela tela entram no próximo incremento.
 
 ## Arquitetura
 
@@ -57,6 +57,18 @@ curl -i http://127.0.0.1:5081/solicitacoes \
 
 A resposta `202 Accepted` inclui `solicitacaoId` após a confirmação do envio pelo RabbitMQ. O mesmo ID identifica a mensagem na fila e aparece no log do produtor. Notas ausentes ou inválidas retornam `400`. Quando o broker está indisponível ou o envio fica sem confirmação, a API retorna `503`. O prazo padrão é de 5 segundos e pode ser ajustado com `FASE4_PRAZO_ENVIO_SEGUNDOS` no `.env`, entre 1 e 30.
 
+### Consultar o resultado
+
+Substitua o UUID abaixo pelo `solicitacaoId` recebido da API produtora.
+
+```sh
+curl -i http://127.0.0.1:5082/resultados/c5ddee1f-c9d0-4bf9-b10b-dfd730eac377
+```
+
+A resposta é `404` enquanto o ID está sem resultado. Após o processamento, retorna `200` com `solicitacaoId`, `media` e `situacao`. A média de 6 e 8 é 7 e resulta em `Aprovado`. A classificação usa a média decimal sem arredondar. Novas entregas com o mesmo ID preservam o resultado já gravado.
+
+O SQLite fica no volume `dados-resultados`, que permanece disponível ao recriar o container do consumidor.
+
 Com o SDK .NET 10 instalado, compile a solução localmente.
 
 ```sh
@@ -81,6 +93,20 @@ Para validar o produtor, use um Compose de teste com a fila vazia e o serviço `
 
 ```sh
 python3 tests/smoke-mensageria.py --produtor
+```
+
+O teste do consumidor usa um Compose descartável. Verifica a consulta, as médias, a reentrega e a persistência após recriar o container. Com o `.env` configurado, execute em um projeto isolado com portas temporárias.
+
+```sh
+(
+  set -e
+  export COMPOSE_PROJECT_NAME="fiap-fase4-teste-$$"
+  export FASE4_FRONTEND_PORTA=0 FASE4_PRODUTOR_PORTA=0 FASE4_CONSUMIDOR_PORTA=0
+  export FASE4_RABBITMQ_AMQP_PORTA=0 FASE4_RABBITMQ_PAINEL_PORTA=0
+  trap 'docker compose down --volumes' EXIT
+  docker compose up -d --build --wait
+  python3 tests/smoke-mensageria.py --consumidor
+)
 ```
 
 Para simular uma queda do broker em um ambiente de teste, pare apenas o RabbitMQ e use o modo de indisponibilidade do teste.
