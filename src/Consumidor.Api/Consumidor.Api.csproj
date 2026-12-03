@@ -7,5 +7,6 @@
 
   <ItemGroup>
     <PackageReference Include="MassTransit.RabbitMQ" Version="8.5.12" />
+    <ProjectReference Include="../Contratos/Contratos.csproj" />
   </ItemGroup>
 </Project>

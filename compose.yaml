@@ -22,6 +22,7 @@ services:
     environment:
       <<: *rabbitmq-aplicacao
       RabbitMq__ConnectionName: fiap-produtor
+      Mensageria__PrazoEnvioSegundos: "${FASE4_PRAZO_ENVIO_SEGUNDOS:-5}"
     ports:
       - "127.0.0.1:${FASE4_PRODUTOR_PORTA:-5081}:8080"
 

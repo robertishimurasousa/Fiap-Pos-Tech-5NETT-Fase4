@@ -1,3 +1,4 @@
+using Contratos;
 using MassTransit;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -18,7 +19,7 @@ builder.Services.AddMassTransit(mensageria =>
 
         // Provisiona a fila sem consumir enquanto o manipulador de negócio não estiver disponível.
         rabbitMq.DeployTopologyOnly = true;
-        rabbitMq.ReceiveEndpoint("processar-resultados", fila =>
+        rabbitMq.ReceiveEndpoint(SolicitacaoResultadoAcademico.Fila, fila =>
         {
             fila.Durable = true;
             fila.AutoDelete = false;

@@ -4,7 +4,7 @@ Projeto da **atividade substitutiva da Pós Tech em Arquitetura de Sistemas .NET
 
 [Arquitetura](#arquitetura) · [Execução local](#execução-local) · [Validação](#validação) · [Demonstração em vídeo](#demonstração-em-vídeo)
 
-**Estado atual.** As duas APIs se conectam ao RabbitMQ por MassTransit. Na inicialização do Compose, o serviço `topologia` executa o projeto consumidor em modo de provisionamento, prepara a fila `processar-resultados` e encerra. O envio e o processamento de solicitações serão adicionados nos próximos incrementos.
+**Estado atual.** A API produtora aceita solicitações e as envia ao RabbitMQ pelo MassTransit. Na inicialização do Compose, o serviço `topologia` prepara a fila durável `processar-resultados` e encerra. O cálculo e a consulta do resultado entram no próximo incremento.
 
 ## Arquitetura
 
@@ -45,6 +45,18 @@ Para usar outras portas, defina as variáveis correspondentes no `.env`. Para en
 
 O endpoint `/health` de cada API indica que o processo HTTP está respondendo. O endpoint `/ready` retorna HTTP `200` quando o MassTransit está pronto e HTTP `503` quando a conexão com o broker está indisponível. No painel do RabbitMQ, consulte as conexões `fiap-produtor` e `fiap-consumidor` e a fila durável `processar-resultados`.
 
+### Enviar uma solicitação
+
+Envie duas notas numéricas entre 0 e 10, inclusive, para a API produtora.
+
+```sh
+curl -i http://127.0.0.1:5081/solicitacoes \
+  -H 'Content-Type: application/json' \
+  -d '{"nota1":6,"nota2":8}'
+```
+
+A resposta `202 Accepted` inclui `solicitacaoId` após a confirmação do envio pelo RabbitMQ. O mesmo ID identifica a mensagem na fila e aparece no log do produtor. Notas ausentes ou inválidas retornam `400`. Quando o broker está indisponível ou o envio fica sem confirmação, a API retorna `503`. O prazo padrão é de 5 segundos e pode ser ajustado com `FASE4_PRAZO_ENVIO_SEGUNDOS` no `.env`, entre 1 e 30.
+
 Com o SDK .NET 10 instalado, compile a solução localmente.
 
 ```sh
@@ -65,11 +77,18 @@ Para conferir também a prontidão das APIs, as duas conexões e a fila pelo pai
 python3 tests/smoke-mensageria.py
 ```
 
+Para validar o produtor, use um Compose de teste com a fila vazia e o serviço `consumidor` parado. O teste envia notas válidas e inválidas e confere os IDs e os dados que chegaram à fila.
+
+```sh
+python3 tests/smoke-mensageria.py --produtor
+```
+
 Para simular uma queda do broker em um ambiente de teste, pare apenas o RabbitMQ e use o modo de indisponibilidade do teste.
 
 ```sh
 docker compose stop rabbitmq
 python3 tests/smoke-mensageria.py --broker-indisponivel
+python3 tests/smoke-mensageria.py --produtor --broker-indisponivel
 docker compose up --wait rabbitmq
 python3 tests/smoke-mensageria.py
 ```
