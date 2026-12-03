@@ -4,7 +4,7 @@ Projeto da **atividade substitutiva da Pós Tech em Arquitetura de Sistemas .NET
 
 [Arquitetura](#arquitetura) · [Execução local](#execução-local) · [Validação](#validação) · [Demonstração em vídeo](#demonstração-em-vídeo)
 
-**Estado atual.** O repositório está na etapa de preparação. O cenário de negócio e o contrato da mensagem serão definidos antes da implementação.
+**Estado atual.** A estrutura inicial contém duas APIs .NET, um frontend e um RabbitMQ local. A integração via MassTransit e o fluxo de negócio entram após a definição da mensagem.
 
 ## Arquitetura
 
@@ -12,19 +12,52 @@ Projeto da **atividade substitutiva da Pós Tech em Arquitetura de Sistemas .NET
 
 | Componente | Responsabilidade prevista |
 | --- | --- |
-| Produtor | Enviar uma mensagem pelo MassTransit. |
+| `src/Produtor.Api` | Receber uma solicitação e enviar uma mensagem pelo MassTransit. |
 | RabbitMQ | Receber a mensagem e encaminhá-la ao consumidor. |
-| Consumidor | Receber a mensagem pelo MassTransit e processar os dados. |
+| `src/Consumidor.Api` | Processar a mensagem pelo MassTransit e expor o resultado para consulta. |
+| `src/Frontend` | Enviar a solicitação e acompanhar o resultado pelo identificador. |
+| `src/Contratos` | Definir o contrato compartilhado entre produtor e consumidor. |
 
 O enunciado deixa livre a escolha do objeto enviado entre os projetos.
 
 ## Execução local
 
-O fluxo vai exigir o SDK .NET, uma instância do RabbitMQ e os dois projetos configurados com MassTransit. As versões, a configuração do ambiente e os comandos para iniciar e executar o cenário serão documentados junto com a implementação.
+Com Docker Compose e OpenSSL disponíveis, execute na raiz do repositório:
+
+```sh
+if [ ! -f .env ]; then
+  (umask 077; printf 'FASE4_RABBITMQ_SENHA=%s\n' "$(openssl rand -hex 24)" > .env)
+fi
+docker compose up --build --wait
+```
+
+O Compose cria o usuário local `fiap` no RabbitMQ com a senha do arquivo `.env`, que fica fora do Git. Os serviços escutam apenas no endereço local.
+
+| Serviço | Endereço padrão | Variável de porta |
+| --- | --- | --- |
+| Frontend | <http://127.0.0.1:5080> | `FASE4_FRONTEND_PORTA` |
+| API produtora | <http://127.0.0.1:5081/health> | `FASE4_PRODUTOR_PORTA` |
+| API consumidora | <http://127.0.0.1:5082/health> | `FASE4_CONSUMIDOR_PORTA` |
+| Painel RabbitMQ | <http://127.0.0.1:15672> | `FASE4_RABBITMQ_PAINEL_PORTA` |
+| RabbitMQ (AMQP) | `127.0.0.1:5672` | `FASE4_RABBITMQ_AMQP_PORTA` |
+
+Para usar outras portas, defina as variáveis correspondentes no `.env`. Para encerrar o ambiente, execute `docker compose down`.
+
+Com o SDK .NET 10 instalado, compile a solução localmente.
+
+```sh
+dotnet build Fiap.Fase4.slnx --configuration Release
+```
 
 ## Validação
 
-O critério da FIAP é verificar se a comunicação entre os microsserviços é assíncrona e passa pelo RabbitMQ. A validação do cenário seguirá a mesma mensagem ao longo do fluxo.
+Com o Compose em execução, o teste de fumaça verifica as sondas HTTP das três aplicações, a página do frontend e a disponibilidade do RabbitMQ e de seu painel.
+
+```sh
+sh tests/smoke-compose.sh
+```
+
+O critério da FIAP é verificar a comunicação assíncrona pelo RabbitMQ. O cenário de negócio será validado acompanhando a mesma mensagem ao longo do fluxo.
 
 - [ ] Confirmar o envio dos dados pelo produtor.
 - [ ] Confirmar o recebimento da mensagem pelo RabbitMQ.

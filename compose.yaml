@@ -1,0 +1,49 @@
+name: fiap-fase4
+
+services:
+  produtor:
+    build:
+      context: .
+      args:
+        PROJETO: Produtor.Api
+    command: ["Produtor.Api.dll"]
+    ports:
+      - "127.0.0.1:${FASE4_PRODUTOR_PORTA:-5081}:8080"
+
+  consumidor:
+    build:
+      context: .
+      args:
+        PROJETO: Consumidor.Api
+    command: ["Consumidor.Api.dll"]
+    ports:
+      - "127.0.0.1:${FASE4_CONSUMIDOR_PORTA:-5082}:8080"
+
+  frontend:
+    build:
+      context: .
+      args:
+        PROJETO: Frontend
+    command: ["Frontend.dll"]
+    ports:
+      - "127.0.0.1:${FASE4_FRONTEND_PORTA:-5080}:8080"
+
+  rabbitmq:
+    image: rabbitmq:4.4-management
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: fiap
+      RABBITMQ_DEFAULT_PASS: "${FASE4_RABBITMQ_SENHA:?Defina FASE4_RABBITMQ_SENHA antes de iniciar o Compose}"
+    ports:
+      - "127.0.0.1:${FASE4_RABBITMQ_AMQP_PORTA:-5672}:5672"
+      - "127.0.0.1:${FASE4_RABBITMQ_PAINEL_PORTA:-15672}:15672"
+    volumes:
+      - dados-rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  dados-rabbitmq:
