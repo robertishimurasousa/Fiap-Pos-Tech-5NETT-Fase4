@@ -22,16 +22,16 @@ O enunciado deixa livre a escolha do objeto enviado entre os projetos.
 
 ## Execução local
 
-Com Docker Compose e OpenSSL disponíveis, execute na raiz do repositório:
+Na raiz do repositório, configure as credenciais do RabbitMQ no arquivo `.env` (já ignorado pelo Git) e inicie o ambiente:
 
 ```sh
 if [ ! -f .env ]; then
-  (umask 077; printf 'FASE4_RABBITMQ_SENHA=%s\n' "$(openssl rand -hex 24)" > .env)
+  (umask 077; printf 'RABBITMQ_DEFAULT_USER=fiap\nRABBITMQ_DEFAULT_PASS=%s\n' "$(openssl rand -hex 24)" > .env)
 fi
 docker compose up --build --wait
 ```
 
-O Compose cria o usuário local `fiap` no RabbitMQ com a senha do arquivo `.env`, que fica fora do Git. Os serviços escutam apenas no endereço local.
+O Compose usa `RABBITMQ_DEFAULT_USER` e `RABBITMQ_DEFAULT_PASS` do `.env` para configurar o RabbitMQ. O arquivo fica fora do Git. Os serviços escutam apenas no endereço local.
 
 | Serviço | Endereço padrão | Variável de porta |
 | --- | --- | --- |

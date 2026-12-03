@@ -32,8 +32,8 @@ services:
     image: rabbitmq:4.4-management
     hostname: rabbitmq
     environment:
-      RABBITMQ_DEFAULT_USER: fiap
-      RABBITMQ_DEFAULT_PASS: "${FASE4_RABBITMQ_SENHA:?Defina FASE4_RABBITMQ_SENHA antes de iniciar o Compose}"
+      RABBITMQ_DEFAULT_USER: "${RABBITMQ_DEFAULT_USER:-fiap}"
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_DEFAULT_PASS:?Defina RABBITMQ_DEFAULT_PASS no arquivo .env antes de iniciar o Compose}"
     ports:
       - "127.0.0.1:${FASE4_RABBITMQ_AMQP_PORTA:-5672}:5672"
       - "127.0.0.1:${FASE4_RABBITMQ_PAINEL_PORTA:-15672}:15672"
