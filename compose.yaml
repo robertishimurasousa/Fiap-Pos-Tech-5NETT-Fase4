@@ -1,5 +1,17 @@
 name: fiap-fase4
 
+x-rabbitmq-aplicacao: &rabbitmq-aplicacao
+  RabbitMq__Host: rabbitmq
+  RabbitMq__Port: "5672"
+  RabbitMq__VHost: "/"
+  RabbitMq__User: "${RABBITMQ_DEFAULT_USER:-fiap}"
+  RabbitMq__Pass: "${RABBITMQ_DEFAULT_PASS:?Defina RABBITMQ_DEFAULT_PASS no arquivo .env antes de iniciar o Compose}"
+
+x-build-consumidor: &build-consumidor
+  context: .
+  args:
+    PROJETO: Consumidor.Api
+
 services:
   produtor:
     build:
@@ -7,17 +19,33 @@ services:
       args:
         PROJETO: Produtor.Api
     command: ["Produtor.Api.dll"]
+    environment:
+      <<: *rabbitmq-aplicacao
+      RabbitMq__ConnectionName: fiap-produtor
     ports:
       - "127.0.0.1:${FASE4_PRODUTOR_PORTA:-5081}:8080"
 
   consumidor:
-    build:
-      context: .
-      args:
-        PROJETO: Consumidor.Api
+    build: *build-consumidor
     command: ["Consumidor.Api.dll"]
+    environment:
+      <<: *rabbitmq-aplicacao
+      RabbitMq__ConnectionName: fiap-consumidor
     ports:
       - "127.0.0.1:${FASE4_CONSUMIDOR_PORTA:-5082}:8080"
+    depends_on:
+      topologia:
+        condition: service_completed_successfully
+
+  topologia:
+    build: *build-consumidor
+    command: ["Consumidor.Api.dll", "--RabbitMq:SomenteTopologia=true"]
+    environment:
+      <<: *rabbitmq-aplicacao
+      RabbitMq__ConnectionName: fiap-topologia
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
 
   frontend:
     build:

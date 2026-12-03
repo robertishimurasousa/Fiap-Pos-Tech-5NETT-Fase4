@@ -4,7 +4,7 @@ Projeto da **atividade substitutiva da Pós Tech em Arquitetura de Sistemas .NET
 
 [Arquitetura](#arquitetura) · [Execução local](#execução-local) · [Validação](#validação) · [Demonstração em vídeo](#demonstração-em-vídeo)
 
-**Estado atual.** A estrutura inicial contém duas APIs .NET, um frontend e um RabbitMQ local. A integração via MassTransit e o fluxo de negócio entram após a definição da mensagem.
+**Estado atual.** As duas APIs se conectam ao RabbitMQ por MassTransit. Na inicialização do Compose, o serviço `topologia` executa o projeto consumidor em modo de provisionamento, prepara a fila `processar-resultados` e encerra. O envio e o processamento de solicitações serão adicionados nos próximos incrementos.
 
 ## Arquitetura
 
@@ -31,7 +31,7 @@ fi
 docker compose up --build --wait
 ```
 
-O Compose usa `RABBITMQ_DEFAULT_USER` e `RABBITMQ_DEFAULT_PASS` do `.env` para configurar o RabbitMQ. O arquivo fica fora do Git. Os serviços escutam apenas no endereço local.
+O Compose usa `RABBITMQ_DEFAULT_USER` e `RABBITMQ_DEFAULT_PASS` do `.env` para configurar o RabbitMQ e as conexões das APIs. O arquivo fica fora do Git. As portas publicadas ficam no endereço local.
 
 | Serviço | Endereço padrão | Variável de porta |
 | --- | --- | --- |
@@ -42,6 +42,8 @@ O Compose usa `RABBITMQ_DEFAULT_USER` e `RABBITMQ_DEFAULT_PASS` do `.env` para c
 | RabbitMQ (AMQP) | `127.0.0.1:5672` | `FASE4_RABBITMQ_AMQP_PORTA` |
 
 Para usar outras portas, defina as variáveis correspondentes no `.env`. Para encerrar o ambiente, execute `docker compose down`.
+
+O endpoint `/health` de cada API indica que o processo HTTP está respondendo. O endpoint `/ready` retorna HTTP `200` quando o MassTransit está pronto e HTTP `503` quando a conexão com o broker está indisponível. No painel do RabbitMQ, consulte as conexões `fiap-produtor` e `fiap-consumidor` e a fila durável `processar-resultados`.
 
 Com o SDK .NET 10 instalado, compile a solução localmente.
 
@@ -55,6 +57,21 @@ Com o Compose em execução, o teste de fumaça verifica as sondas HTTP das trê
 
 ```sh
 sh tests/smoke-compose.sh
+```
+
+Para conferir também a prontidão das APIs, as duas conexões e a fila pelo painel, execute com Python 3:
+
+```sh
+python3 tests/smoke-mensageria.py
+```
+
+Para simular uma queda do broker em um ambiente de teste, pare apenas o RabbitMQ e use o modo de indisponibilidade do teste.
+
+```sh
+docker compose stop rabbitmq
+python3 tests/smoke-mensageria.py --broker-indisponivel
+docker compose up --wait rabbitmq
+python3 tests/smoke-mensageria.py
 ```
 
 O critério da FIAP é verificar a comunicação assíncrona pelo RabbitMQ. O cenário de negócio será validado acompanhando a mesma mensagem ao longo do fluxo.
