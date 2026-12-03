@@ -3,24 +3,69 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>FIAP 5NETT — Fase 4</title>
-    <style>
-        :root {
-            color-scheme: light dark;
-            font-family: system-ui, sans-serif;
-        }
-
-        main {
-            max-width: 42rem;
-            margin: 4rem auto;
-            padding: 0 1.25rem;
-        }
-    </style>
+    <title>Resultado acadêmico | FIAP 5NETT — Fase 4</title>
+    <link rel="stylesheet" href="/estilos.css">
+    <script src="/solicitacoes.js" defer></script>
 </head>
 <body>
-    <main>
-        <h1>FIAP 5NETT — Fase 4</h1>
-        <p>Este é o ambiente inicial para a demonstração de mensageria com RabbitMQ. O envio e a consulta de solicitações serão adicionados após a definição da mensagem.</p>
+    <header class="barra">
+        <div class="limite marca">
+            <span class="marca-nome">FIAP 5NETT</span>
+            <span class="marca-fase">Fase 4</span>
+        </div>
+    </header>
+    <main class="limite">
+        <h1>Resultado acadêmico</h1>
+        <p class="introducao">Envie duas notas e acompanhe o cálculo da média.</p>
+
+        <div class="painel">
+            <section class="cartao" aria-labelledby="titulo-notas">
+                <h2 id="titulo-notas">Notas da avaliação</h2>
+                <p class="apoio" id="ajuda-notas">Informe valores de 0 a 10. Use vírgula ou ponto para decimais.</p>
+
+                <form id="formulario" novalidate>
+                    <div class="campos">
+                        <div>
+                            <label for="nota1">Nota 1</label>
+                            <input id="nota1" name="nota1" inputmode="decimal" autocomplete="off"
+                                aria-describedby="ajuda-notas erro-nota1" required>
+                            <p class="erro" id="erro-nota1" hidden></p>
+                        </div>
+                        <div>
+                            <label for="nota2">Nota 2</label>
+                            <input id="nota2" name="nota2" inputmode="decimal" autocomplete="off"
+                                aria-describedby="ajuda-notas erro-nota2" required>
+                            <p class="erro" id="erro-nota2" hidden></p>
+                        </div>
+                    </div>
+                    <p class="erro erro-formulario" id="erro-formulario" role="alert" hidden>Revise as notas informadas.</p>
+                    <button type="submit" id="enviar">Enviar notas</button>
+                </form>
+            </section>
+
+            <section class="cartao" aria-labelledby="titulo-acompanhamento">
+                <h2 id="titulo-acompanhamento">Acompanhamento</h2>
+                <div class="estado" id="estado" data-estado="inicial" role="status" aria-atomic="true">
+                    <p class="estado-titulo" id="estado-titulo" tabindex="-1">Aguardando envio</p>
+                    <p class="estado-detalhe" id="estado-detalhe">O identificador e o resultado aparecem aqui após o envio.</p>
+                </div>
+
+                <dl class="dados">
+                    <div id="registro-id" hidden>
+                        <dt>ID da solicitação</dt>
+                        <dd><code id="solicitacao-id"></code></dd>
+                    </div>
+                    <div id="registro-resultado" hidden>
+                        <dt>Média final</dt>
+                        <dd class="resultado">
+                            <output id="media" for="nota1 nota2" aria-live="off"></output>
+                            <span id="situacao"></span>
+                        </dd>
+                    </div>
+                </dl>
+                <button class="secundario" type="button" id="consultar" hidden>Consultar novamente</button>
+            </section>
+        </div>
     </main>
 </body>
 </html>

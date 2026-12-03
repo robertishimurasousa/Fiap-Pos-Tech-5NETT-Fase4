@@ -57,6 +57,9 @@ services:
       args:
         PROJETO: Frontend
     command: ["Frontend.dll"]
+    environment:
+      Apis__Produtor: http://produtor:8080
+      Apis__Consumidor: http://consumidor:8080
     ports:
       - "127.0.0.1:${FASE4_FRONTEND_PORTA:-5080}:8080"
 

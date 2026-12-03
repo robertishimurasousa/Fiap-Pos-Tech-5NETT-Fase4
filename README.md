@@ -4,7 +4,7 @@ Projeto da **atividade substitutiva da Pós Tech em Arquitetura de Sistemas .NET
 
 [Arquitetura](#arquitetura) · [Execução local](#execução-local) · [Validação](#validação) · [Demonstração em vídeo](#demonstração-em-vídeo)
 
-**Estado atual.** A API produtora envia as solicitações pelo MassTransit. A consumidora lê a fila `processar-resultados`, calcula a média, grava o resultado em SQLite e permite a consulta por ID. O formulário e o acompanhamento pela tela entram no próximo incremento.
+**Estado atual.** A tela envia as notas e acompanha o resultado pelo identificador da solicitação. A API produtora envia a mensagem pelo MassTransit, e a consumidora lê a fila `processar-resultados`, calcula a média e grava o resultado em SQLite.
 
 ## Arquitetura
 
@@ -44,6 +44,12 @@ O Compose usa `RABBITMQ_DEFAULT_USER` e `RABBITMQ_DEFAULT_PASS` do `.env` para c
 Para usar outras portas, defina as variáveis correspondentes no `.env`. Para encerrar o ambiente, execute `docker compose down`.
 
 O endpoint `/health` de cada API indica que o processo HTTP está respondendo. O endpoint `/ready` retorna HTTP `200` quando o MassTransit está pronto e HTTP `503` quando a conexão com o broker está indisponível. No painel do RabbitMQ, consulte as conexões `fiap-produtor` e `fiap-consumidor` e a fila durável `processar-resultados`.
+
+### Usar a tela
+
+Abra <http://127.0.0.1:5080>, informe as duas notas e selecione **Enviar notas**. A tela mostra o ID aceito e consulta o resultado até exibir a média e a situação. Se a consulta falhar ou atingir 30 segundos, use **Consultar novamente** para retomar pelo mesmo ID.
+
+O navegador fala com o próprio frontend. O servidor ASP.NET Core do frontend encaminha as requisições às duas APIs na rede do Compose. Configure `Apis__Produtor` e `Apis__Consumidor` se executar o frontend em outro ambiente. No host, os endereços padrão são as portas 5081 e 5082.
 
 ### Enviar uma solicitação
 
@@ -93,6 +99,14 @@ Para validar o produtor, use um Compose de teste com a fila vazia e o serviço `
 
 ```sh
 python3 tests/smoke-mensageria.py --produtor
+```
+
+Com o Compose de teste em execução, a suíte de navegador verifica o envio real, a validação por teclado, a consulta e as tentativas de recuperação. Instale as dependências de teste e o WebKit uma vez com Node.js e npm.
+
+```sh
+npm --prefix tests/frontend ci
+npm --prefix tests/frontend exec -- playwright install webkit
+FASE4_FRONTEND_URL="http://$(docker compose port frontend 8080)" npm --prefix tests/frontend test
 ```
 
 O teste do consumidor usa um Compose descartável. Verifica a consulta, as médias, a reentrega e a persistência após recriar o container. Com o `.env` configurado, execute em um projeto isolado com portas temporárias.
