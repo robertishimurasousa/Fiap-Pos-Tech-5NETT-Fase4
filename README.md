@@ -8,13 +8,14 @@ Projeto da **atividade substitutiva da Pós Tech em Arquitetura de Sistemas .NET
 
 ## Arquitetura
 
-![Fluxo assíncrono da Fase 4. O produtor .NET envia uma mensagem pelo MassTransit ao RabbitMQ, que a encaminha ao consumidor .NET para processamento.](docs/images/fluxo-mensageria.png)
+![O frontend envia as notas ao produtor e consulta o resultado no consumidor. O produtor envia a mensagem pelo MassTransit para a fila no RabbitMQ. O consumidor processa a mensagem e grava o resultado no SQLite.](docs/images/fluxo-mensageria.png)
 
-| Componente | Responsabilidade prevista |
+| Componente | Responsabilidade |
 | --- | --- |
 | `src/Produtor.Api` | Receber uma solicitação e enviar uma mensagem pelo MassTransit. |
 | RabbitMQ | Receber a mensagem e encaminhá-la ao consumidor. |
 | `src/Consumidor.Api` | Processar a mensagem pelo MassTransit e expor o resultado para consulta. |
+| SQLite | Armazenar a média e a situação pelo ID da solicitação. |
 | `src/Frontend` | Enviar a solicitação e acompanhar o resultado pelo identificador. |
 | `src/Contratos` | Definir o contrato compartilhado entre produtor e consumidor. |
 
@@ -133,11 +134,17 @@ docker compose up --wait rabbitmq
 python3 tests/smoke-mensageria.py
 ```
 
-O critério da FIAP é verificar a comunicação assíncrona pelo RabbitMQ. O cenário de negócio será validado acompanhando a mesma mensagem ao longo do fluxo.
+### Ensaio de ponta a ponta
 
-- [ ] Confirmar o envio dos dados pelo produtor.
-- [ ] Confirmar o recebimento da mensagem pelo RabbitMQ.
-- [ ] Confirmar o processamento dos mesmos dados pelo consumidor.
+Use um Compose de teste com os serviços prontos e a fila `processar-resultados` vazia. Entre no painel do RabbitMQ com as credenciais do `.env` e abra a fila na aba **Queues and Streams**.
+
+1. Execute `docker compose stop consumidor`. Mantenha o frontend, o produtor e o RabbitMQ em execução.
+2. Na tela, envie as notas **6** e **8**. Na aba de rede do navegador, confira que `POST /api/solicitacoes` retornou `202 Accepted`. Guarde o ID exibido. Enquanto o consumidor estiver parado, a tela informa **Consulta indisponível**.
+3. No painel, confira `Ready = 1` na fila `processar-resultados`. A mensagem fica disponível na fila enquanto o consumidor estiver parado.
+4. Execute `docker compose start consumidor`. Aguarde a API consumidora ficar pronta e selecione **Consultar novamente**. Confira o mesmo ID, a média **7** e a situação **Aprovado**. No painel do RabbitMQ, aguarde `Ready = 0` e `Unacked = 0`.
+5. Execute `docker compose logs produtor consumidor` e procure pelo mesmo ID na confirmação do produtor e na gravação do consumidor.
+
+Para conferir casos adicionais, informe **11** e **8** e confirme que a tela impede o envio. Depois, envie **6,99** e **7** e confira a média **6,995** e a situação **Reprovado**.
 
 ## Demonstração em vídeo
 
