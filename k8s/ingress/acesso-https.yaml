@@ -1,0 +1,16 @@
+services:
+  acesso-local:
+    networks:
+      - local-proxy
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: local-proxy
+      traefik.http.routers.fiap-fase4-frontend.rule: "Host(`fiap-5nett-fase4.local.br`)"
+      traefik.http.routers.fiap-fase4-frontend.entrypoints: websecure
+      traefik.http.routers.fiap-fase4-frontend.tls: "true"
+      traefik.http.routers.fiap-fase4-frontend.service: fiap-fase4-frontend
+      traefik.http.services.fiap-fase4-frontend.loadbalancer.server.port: "8080"
+
+networks:
+  local-proxy:
+    external: true
