@@ -19,7 +19,7 @@
         <p class="introducao">Envie duas notas e acompanhe o cálculo da média.</p>
 
         <div class="painel">
-            <section class="cartao" aria-labelledby="titulo-notas">
+            <section class="cartao cartao-notas" aria-labelledby="titulo-notas">
                 <h2 id="titulo-notas">Notas da avaliação</h2>
                 <p class="apoio" id="ajuda-notas">Informe valores de 0 a 10. Use vírgula ou ponto para decimais.</p>
 
@@ -27,23 +27,29 @@
                     <div class="campos">
                         <div>
                             <label for="nota1">Nota 1</label>
-                            <input id="nota1" name="nota1" inputmode="decimal" autocomplete="off"
-                                aria-describedby="ajuda-notas erro-nota1" required>
+                            <div class="entrada">
+                                <input id="nota1" name="nota1" inputmode="decimal" autocomplete="off"
+                                    aria-describedby="ajuda-notas erro-nota1" required>
+                                <span aria-hidden="true">/ 10</span>
+                            </div>
                             <p class="erro" id="erro-nota1" hidden></p>
                         </div>
                         <div>
                             <label for="nota2">Nota 2</label>
-                            <input id="nota2" name="nota2" inputmode="decimal" autocomplete="off"
-                                aria-describedby="ajuda-notas erro-nota2" required>
+                            <div class="entrada">
+                                <input id="nota2" name="nota2" inputmode="decimal" autocomplete="off"
+                                    aria-describedby="ajuda-notas erro-nota2" required>
+                                <span aria-hidden="true">/ 10</span>
+                            </div>
                             <p class="erro" id="erro-nota2" hidden></p>
                         </div>
                     </div>
                     <p class="erro erro-formulario" id="erro-formulario" role="alert" hidden>Revise as notas informadas.</p>
-                    <button type="submit" id="enviar">Enviar notas</button>
+                    <button class="primario" type="submit" id="enviar">Enviar notas</button>
                 </form>
             </section>
 
-            <section class="cartao" aria-labelledby="titulo-acompanhamento">
+            <section class="cartao acompanhamento" aria-labelledby="titulo-acompanhamento">
                 <h2 id="titulo-acompanhamento">Acompanhamento</h2>
                 <div class="estado" id="estado" data-estado="inicial" role="status" aria-atomic="true">
                     <p class="estado-titulo" id="estado-titulo" tabindex="-1">Aguardando envio</p>
