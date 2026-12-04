@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using Contratos;
 using MassTransit;
@@ -49,7 +51,7 @@ internal static class Solicitacoes
         }
 
         logger.LogInformation("Solicitação {SolicitacaoId} confirmada pelo RabbitMQ.", mensagem.SolicitacaoId);
-        return Results.Accepted(value: new { mensagem.SolicitacaoId });
+        return Results.Accepted(value: new SolicitacaoAceita(mensagem.SolicitacaoId));
     }
 
     private static IResult ValidarNotas(RequisicaoSolicitacao entrada)
@@ -68,7 +70,11 @@ internal static class Solicitacoes
 }
 
 [JsonNumberHandling(JsonNumberHandling.Strict)]
-internal sealed record RequisicaoSolicitacao(decimal? Nota1, decimal? Nota2);
+internal sealed record RequisicaoSolicitacao(
+    [property: Required, Range(0, 10), Description("Primeira nota do aluno.")] decimal? Nota1,
+    [property: Required, Range(0, 10), Description("Segunda nota do aluno.")] decimal? Nota2);
+
+internal sealed record SolicitacaoAceita(Guid SolicitacaoId);
 
 internal sealed class OpcoesEnvio
 {

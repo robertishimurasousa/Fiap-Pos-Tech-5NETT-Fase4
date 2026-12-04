@@ -22,6 +22,7 @@ services:
     environment:
       <<: *rabbitmq-aplicacao
       RabbitMq__ConnectionName: fiap-produtor
+      Documentacao__Habilitada: "${FASE4_DOCUMENTACAO_APIS:-true}"
       Mensageria__PrazoEnvioSegundos: "${FASE4_PRAZO_ENVIO_SEGUNDOS:-5}"
     ports:
       - "127.0.0.1:${FASE4_PRODUTOR_PORTA:-5081}:8080"
@@ -32,6 +33,7 @@ services:
     environment:
       <<: *rabbitmq-aplicacao
       RabbitMq__ConnectionName: fiap-consumidor
+      Documentacao__Habilitada: "${FASE4_DOCUMENTACAO_APIS:-true}"
       Resultados__Banco: /dados/resultados.sqlite3
     ports:
       - "127.0.0.1:${FASE4_CONSUMIDOR_PORTA:-5082}:8080"
