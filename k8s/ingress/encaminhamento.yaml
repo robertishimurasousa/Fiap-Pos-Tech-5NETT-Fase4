@@ -1,0 +1,11 @@
+tcp:
+  routers:
+    ingress-local:
+      entryPoints: [local]
+      rule: "HostSNI(`*`)"
+      service: ingress-local
+  services:
+    ingress-local:
+      loadBalancer:
+        servers:
+          - address: desktop-worker:18086

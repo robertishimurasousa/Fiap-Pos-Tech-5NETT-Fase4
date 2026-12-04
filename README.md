@@ -182,6 +182,22 @@ Se um endereço parar de responder, confira se o pod está pronto e abra novamen
 
 Para acompanhar os workloads no Rider ou no VS Code, selecione o contexto `docker-desktop` e o namespace `fiap-fase4`.
 
+### Acessar o frontend por Ingress
+
+Com os serviços da aplicação prontos, esta opção abre o frontend em <http://localhost:5086> sem depender de um terminal aberto. O controlador Traefik lê o Ingress `frontend-local` e encaminha as requisições para o Service `frontend`. As duas APIs e o RabbitMQ são acessados pelos serviços internos da aplicação.
+
+Execute a partir da raiz do repositório, com o Docker Desktop em modo Kind e o nó `desktop-worker` disponível.
+
+```sh
+kubectl --context docker-desktop apply -k k8s/ingress
+kubectl --context docker-desktop -n fiap-fase4 rollout status deployment/ingress-local --timeout=120s
+docker --context desktop-linux compose -f k8s/ingress/acesso-local.yaml up -d --wait
+```
+
+O contêiner de acesso vincula a porta `5086` a `127.0.0.1` no Mac e encaminha a conexão pela rede Docker `kind`. O controlador do cluster recebe o tráfego na porta `18086` do nó, configurada como `hostPort`. Essa porta permite o encaminhamento local mesmo quando o `kube-proxy` está indisponível. A regra do Ingress usa o host `localhost`.
+
+O contêiner de acesso roda em segundo plano no Docker Desktop. Para verificar a rota, execute `curl -fsS http://localhost:5086/health`. O painel do RabbitMQ continua disponível pelo encaminhamento da seção anterior.
+
 ## Validação
 
 ### Roteiro de ponta a ponta
@@ -259,7 +275,7 @@ npm --prefix tests/frontend exec -- playwright install webkit
 FASE4_FRONTEND_URL="http://$(docker compose port frontend 8080)" npm --prefix tests/frontend test
 ```
 
-Para usar o frontend do Kubernetes, execute o mesmo teste com `FASE4_FRONTEND_URL=http://127.0.0.1:5084` enquanto o encaminhamento estiver aberto e o consumidor estiver pronto.
+Para testar o frontend pelo Ingress, use `FASE4_FRONTEND_URL=http://localhost:5086`. Se estiver usando o port-forward, defina `FASE4_FRONTEND_URL=http://127.0.0.1:5084` enquanto o encaminhamento estiver aberto. Nos dois casos, aguarde o consumidor estar pronto.
 
 ## Demonstração em vídeo
 
