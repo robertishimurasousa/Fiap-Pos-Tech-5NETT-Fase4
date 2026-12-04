@@ -44,6 +44,25 @@ A tela aceita duas notas de **0 a 10**, inclusive. A média aritmética é calcu
 
 No corpo JSON, envie `nota1` e `nota2` como números. O consumidor calcula a média a partir dos valores da mensagem. O SQLite usa o ID como chave, e uma nova entrega com o mesmo ID preserva o primeiro resultado gravado.
 
+### Referência interativa das APIs com Scalar
+
+Com o Compose em execução, abra a referência da API na porta local correspondente. O ASP.NET Core gera o contrato OpenAPI, e o Scalar usa esse documento para mostrar as operações e executar requisições de teste.
+
+| API | Scalar | OpenAPI |
+| --- | --- | --- |
+| Produtora | [Referência interativa](http://127.0.0.1:5081/scalar/v1) | [JSON](http://127.0.0.1:5081/openapi/v1.json) |
+| Consumidora | [Referência interativa](http://127.0.0.1:5082/scalar/v1) | [JSON](http://127.0.0.1:5082/openapi/v1.json) |
+
+No Scalar da produtora, envie `{"nota1": 6, "nota2": 8}` em `POST /solicitacoes`. Copie o `solicitacaoId` da resposta `202` e use-o em `GET /resultados/{solicitacaoId}` no Scalar da consumidora. Consulte novamente se o processamento ainda estiver pendente e a primeira consulta retornar `404`.
+
+O Compose habilita a documentação por padrão. Para desligá-la, configure `FASE4_DOCUMENTACAO_APIS=false` no `.env` e execute `docker compose up -d`. Fora do Compose, as referências ficam habilitadas em `Development` e podem ser controladas com `Documentacao__Habilitada`. As portas da tabela são as padrão do Compose.
+
+Para conferir as páginas e os contratos no Compose, execute da raiz do repositório após iniciar o ambiente.
+
+```sh
+python3 tests/smoke-openapi.py
+```
+
 ### Exemplo HTTP no Compose
 
 Depois de iniciar o ambiente nas portas padrão, envie duas notas à API produtora.

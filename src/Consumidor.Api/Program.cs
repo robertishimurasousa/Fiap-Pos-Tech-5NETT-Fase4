@@ -3,8 +3,33 @@ using Contratos;
 using MassTransit;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.OpenApi;
+using Scalar.AspNetCore;
+
+const string tituloApi = "FIAP Fase 4 — API Consumidora";
 
 var builder = WebApplication.CreateBuilder(args);
+var documentacaoHabilitada = builder.Configuration.GetValue("Documentacao:Habilitada", builder.Environment.IsDevelopment());
+if (documentacaoHabilitada)
+{
+    builder.Services.AddOpenApi(opcoes =>
+    {
+        opcoes.AddDocumentTransformer((documento, _, _) =>
+        {
+            documento.Info.Title = tituloApi;
+            return Task.CompletedTask;
+        });
+        opcoes.AddSchemaTransformer((esquema, contexto, _) =>
+        {
+            if (contexto.JsonTypeInfo.Type == typeof(decimal))
+            {
+                esquema.Type = JsonSchemaType.Number;
+                esquema.Pattern = null;
+            }
+            return Task.CompletedTask;
+        });
+    });
+}
 var provisionarTopologia = builder.Configuration.GetValue<bool>("RabbitMq:SomenteTopologia");
 builder.Services.AddHealthChecks();
 builder.Services.AddSingleton<RepositorioResultados>();
@@ -39,11 +64,23 @@ if (provisionarTopologia)
 }
 
 app.Services.GetRequiredService<RepositorioResultados>().Preparar();
+if (documentacaoHabilitada)
+{
+    app.MapOpenApi();
+    app.MapScalarApiReference(opcoes => opcoes.WithTitle(tituloApi).DisableAgent());
+}
+
 app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/ready", new HealthCheckOptions
 {
     ResultStatusCodes = { [HealthStatus.Degraded] = StatusCodes.Status503ServiceUnavailable }
 });
 app.MapGet("/resultados/{solicitacaoId:guid}", (Guid solicitacaoId, RepositorioResultados repositorio) =>
-    repositorio.Consultar(solicitacaoId) is { } resultado ? Results.Ok(resultado) : Results.NotFound());
+    repositorio.Consultar(solicitacaoId) is { } resultado ? Results.Ok(resultado) : Results.NotFound())
+    .WithName("ConsultarResultado")
+    .WithTags("Resultados")
+    .WithSummary("Consulta um resultado acadêmico")
+    .WithDescription("Use o solicitacaoId retornado pela API produtora. Enquanto o resultado ainda não estiver disponível, a API retorna 404.")
+    .Produces<ResultadoAcademico>()
+    .Produces(StatusCodes.Status404NotFound);
 app.Run();

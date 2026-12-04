@@ -12,6 +12,7 @@ on:
       - src/**
       - scripts/promover-dockerhub.py
       - tests/smoke-compose.sh
+      - tests/smoke-openapi.py
       - tests/smoke-mensageria.py
       - tests/test_promover_dockerhub.py
   push:
@@ -25,6 +26,7 @@ on:
       - src/**
       - scripts/promover-dockerhub.py
       - tests/smoke-compose.sh
+      - tests/smoke-openapi.py
       - tests/smoke-mensageria.py
       - tests/test_promover_dockerhub.py
   workflow_dispatch:
@@ -61,6 +63,7 @@ jobs:
       - name: Verificar HTTP, mensageria e processamento
         run: |
           sh tests/smoke-compose.sh
+          python3 tests/smoke-openapi.py
           python3 tests/smoke-mensageria.py
           python3 tests/smoke-mensageria.py --consumidor
 
