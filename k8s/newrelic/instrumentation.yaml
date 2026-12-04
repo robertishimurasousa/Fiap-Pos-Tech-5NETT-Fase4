@@ -1,0 +1,26 @@
+apiVersion: newrelic.com/v1beta2
+kind: Instrumentation
+metadata:
+  name: newrelic-instrumentation
+  namespace: newrelic
+spec:
+  agent:
+    language: dotnet
+    image: newrelic/newrelic-dotnet-init:latest
+    env:
+      - name: NEW_RELIC_APP_NAME
+        valueFrom:
+          fieldRef:
+            fieldPath: metadata.labels['app']
+      - name: NEW_RELIC_HOST
+        value: collector.newrelic.com
+  namespaceLabelSelector:
+    matchExpressions:
+      - key: kubernetes.io/metadata.name
+        operator: In
+        values: [fiap-fase4]
+  podLabelSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [produtor, consumidor, frontend]
