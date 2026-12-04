@@ -2,7 +2,7 @@
 
 Atividade substitutiva da **Pós Tech em Arquitetura de Sistemas .NET com Azure**. O projeto demonstra a comunicação assíncrona entre dois microsserviços ASP.NET Core com MassTransit e RabbitMQ. Uma tela permite enviar duas notas e consultar o resultado pelo identificador recebido no envio.
 
-[Arquitetura](#arquitetura) · [Cenário e contratos](#cenário-e-contratos) · [Docker Compose](#execução-no-docker-compose) · [Kubernetes](#execução-no-kubernetes) · [Imagens no Docker Hub](#imagens-no-docker-hub) · [Validação](#validação) · [Demonstração em vídeo](#demonstração-em-vídeo)
+[Arquitetura](#arquitetura) · [Cenário e contratos](#cenário-e-contratos) · [Docker Compose](#execução-no-docker-compose) · [Kubernetes](#execução-no-kubernetes) · [APM no New Relic](#monitorar-os-serviços-net-no-new-relic) · [Imagens no Docker Hub](#imagens-no-docker-hub) · [Validação](#validação) · [Demonstração em vídeo](#demonstração-em-vídeo)
 
 O fluxo foi validado localmente no Docker Compose e no Kubernetes do Docker Desktop. A gravação da demonstração é a próxima etapa da atividade.
 
@@ -244,6 +244,62 @@ kubectl --context docker-desktop apply -f k8s/argocd/fiap-fase4-application.yaml
 Com o Auto Sync ativado, um novo commit com as três tags aciona a sincronização. A opção `ApplyOutOfSyncOnly` limita a aplicação aos recursos que mudaram. Quando muda a imagem do consumidor, o Argo CD recria o Job `topologia` para aplicar o novo template. O Job é o único recurso marcado para recriação forçada.
 
 O commit automático da Action usa o `GITHUB_TOKEN` com acesso de escrita apenas no job de promoção. A branch `main` precisa permitir esse push. O uso desse token evita que o commit de promoção dispare outra publicação. Confira no painel do Argo CD se a aplicação chega a **Synced** e **Healthy** e valide o resultado no [frontend](https://fiap-5nett-fase4.local.br).
+
+### Monitorar os serviços .NET no New Relic
+
+A instrumentação APM é opcional e aplicada separadamente no cluster local. O [manifesto](k8s/newrelic/instrumentation.yaml) cria um recurso `Instrumentation` no namespace `newrelic`. O operador seleciona os novos pods do namespace `fiap-fase4` com os labels `app=produtor`, `app=consumidor` ou `app=frontend` e usa esses valores como nomes das aplicações no APM.
+
+#### Preparar o operador
+
+1. Deixe os três Deployments da Fase 4 prontos no contexto `docker-desktop`. Use a [implantação local](#construir-e-implantar) ou o [overlay do Docker Hub](#implantar-com-as-imagens-do-docker-hub).
+2. Na sua conta New Relic, abra **Integrations & Agents → Kubernetes** e siga a instalação por Helm. Use o namespace `newrelic`, escolha um nome para identificar o cluster e habilite **APM auto-instrumentation**. Se já usa o chart `nri-bundle`, verifique se `k8s-agents-operator.enabled=true` está configurado na instalação existente. [Instalação do operador](https://docs.newrelic.com/docs/kubernetes-pixie/kubernetes-integration/installation/k8s-agent-operator/)
+3. Use a chave de ingestão da sua conta na instalação do operador e mantenha o valor no Secret gerenciado pela instalação local. O manifesto aproveita essa chave por meio do operador. Mantenha também qualquer arquivo de valores do Helm com a chave fora do Git.
+
+Confirme que o Deployment do operador está pronto e que a CRD foi registrada.
+
+```sh
+kubectl --context docker-desktop -n newrelic get deployment \
+  -l app.kubernetes.io/name=k8s-agents-operator
+kubectl --context docker-desktop get crd instrumentations.newrelic.com
+```
+
+#### Aplicar e recriar os pods
+
+A partir da raiz do repositório, valide e aplique o manifesto. Reinicie os Deployments para que o operador injete o agente .NET na criação dos novos pods.
+
+```sh
+kubectl --context docker-desktop apply --dry-run=server -f k8s/newrelic/instrumentation.yaml
+kubectl --context docker-desktop apply -f k8s/newrelic/instrumentation.yaml
+kubectl --context docker-desktop -n fiap-fase4 rollout restart \
+  deployment/produtor deployment/consumidor deployment/frontend
+kubectl --context docker-desktop -n fiap-fase4 rollout status \
+  deployment/produtor deployment/consumidor deployment/frontend --timeout=180s
+kubectl --context docker-desktop -n fiap-fase4 get pods \
+  -l 'app in (produtor,consumidor,frontend)' \
+  -o 'custom-columns=POD:.metadata.name,AGENTE:.spec.initContainers[*].name,SAIDA:.status.initContainerStatuses[*].state.terminated.exitCode,PRONTO:.status.containerStatuses[*].ready'
+```
+
+Cada pod deve estar pronto e ter um init container `nri-dotnet--<serviço>` terminado com código `0`. O agente .NET espera apenas o hostname em `NEW_RELIC_HOST`. O exemplo usa `collector.newrelic.com`, sem o prefixo `https://`. [Configuração do agente .NET](https://docs.newrelic.com/docs/apm/agents/net-agent/configuration/net-agent-configuration/)
+
+#### Validar as transações
+
+1. Abra o [frontend por Ingress](#acessar-o-frontend-por-ingress) ou [via port-forward](#acessar-a-tela-e-o-painel). Envie as notas fictícias **6** e **8**. Confirme a média **7** e a situação **Aprovado**. Guarde o ID retornado.
+2. Na mesma conta usada para instalar o operador, abra **APM & Services → Transactions** para `produtor`, `consumidor` e `frontend`. Aguarde alguns minutos para a ingestão e use uma janela que inclua o horário do teste.
+3. No **Query Builder**, execute a consulta abaixo para localizar os eventos dos três serviços. Compare o ID nas rotas de consulta do frontend e do consumidor com o ID retornado no envio.
+
+```sql
+FROM Transaction SELECT count(*)
+WHERE appName IN ('produtor', 'consumidor', 'frontend')
+FACET appName, name
+SINCE 30 minutes ago
+LIMIT 50
+```
+
+| Serviço | Transações esperadas para o teste |
+| --- | --- |
+| Produtor | `/solicitacoes` |
+| Consumidor | `/resultados/{id}` |
+| Frontend | `/api/solicitacoes` e `/api/resultados/{id}` |
 
 ## Imagens no Docker Hub
 
