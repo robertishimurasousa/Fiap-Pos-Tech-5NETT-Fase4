@@ -1,0 +1,24 @@
+name: fiap-fase4-ingress
+
+services:
+  acesso-local:
+    image: traefik:v3.8.0
+    command:
+      - --entrypoints.local.address=:8080
+      - --providers.file.filename=/etc/traefik/encaminhamento.yaml
+    ports:
+      - "127.0.0.1:5086:8080"
+    volumes:
+      - ./encaminhamento.yaml:/etc/traefik/encaminhamento.yaml:ro
+    networks:
+      - kind
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "--header=Host: localhost", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 6
+
+networks:
+  kind:
+    external: true
