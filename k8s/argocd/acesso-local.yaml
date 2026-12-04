@@ -1,0 +1,33 @@
+name: fiap-fase4-argocd
+
+services:
+  acesso-local:
+    image: traefik:v3.8.0
+    command:
+      - --entrypoints.local.address=:8080
+      - --providers.file.filename=/etc/traefik/encaminhamento.yaml
+    volumes:
+      - ./encaminhamento.yaml:/etc/traefik/encaminhamento.yaml:ro
+    networks:
+      - kind
+      - local-proxy
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: local-proxy
+      traefik.http.routers.fiap-fase4-argocd.rule: "Host(`argocd.local.br`)"
+      traefik.http.routers.fiap-fase4-argocd.entrypoints: websecure
+      traefik.http.routers.fiap-fase4-argocd.tls: "true"
+      traefik.http.routers.fiap-fase4-argocd.service: fiap-fase4-argocd
+      traefik.http.services.fiap-fase4-argocd.loadbalancer.server.port: "8080"
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "--header=Host: argocd.local.br", "http://127.0.0.1:8080/api/version"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+
+networks:
+  kind:
+    external: true
+  local-proxy:
+    external: true
