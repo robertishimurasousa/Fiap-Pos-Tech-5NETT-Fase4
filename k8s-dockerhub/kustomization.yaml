@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../k8s
+images:
+  - name: fiap-fase4-produtor
+    newName: docker.io/robertsousa/fiap-pos-tech-5nett-fase4
+    newTag: produtor-78d6185b000b769d00d0727456d4bb97309df285
+  - name: fiap-fase4-consumidor
+    newName: docker.io/robertsousa/fiap-pos-tech-5nett-fase4
+    newTag: consumidor-78d6185b000b769d00d0727456d4bb97309df285
+  - name: fiap-fase4-frontend
+    newName: docker.io/robertsousa/fiap-pos-tech-5nett-fase4
+    newTag: frontend-78d6185b000b769d00d0727456d4bb97309df285

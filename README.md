@@ -22,7 +22,7 @@ O fluxo foi validado localmente no Docker Compose e no Kubernetes do Docker Desk
 
 O navegador chama o próprio frontend em `/api/solicitacoes` e `/api/resultados/{id}`. O servidor ASP.NET Core do frontend encaminha o envio à API produtora e a consulta à API consumidora. As duas APIs comunicam-se por RabbitMQ. O mesmo ID aparece na aceitação HTTP, na mensagem, nos logs e no resultado persistido.
 
-As aplicações usam o [Dockerfile compartilhado](Dockerfile), com uma imagem por projeto. O Compose constrói as imagens durante a subida. No Kubernetes local, as três imagens são construídas no Docker Desktop antes da aplicação dos manifestos.
+As aplicações usam o [Dockerfile compartilhado](Dockerfile), com uma imagem por projeto. O Compose constrói as imagens durante a subida. No Kubernetes do Docker Desktop, use imagens construídas localmente ou as [imagens publicadas no Docker Hub](#implantar-com-as-imagens-do-docker-hub).
 
 ## Cenário e contratos
 
@@ -153,6 +153,22 @@ kubectl --context docker-desktop -n fiap-fase4 get pods,deployments,pvc
 ```
 
 Para reconstruir uma imagem, use a nova tag no comando de build e em `k8s/kustomization.yaml`. Se a imagem do consumidor ou a configuração de conexão do Job mudar, recrie o Job `topologia` ao reaplicar os manifestos.
+
+### Implantar com as imagens do Docker Hub
+
+O [overlay `k8s-dockerhub`](k8s-dockerhub/kustomization.yaml) usa as três tags de uma mesma revisão publicada pela Action. O Job `topologia` usa a imagem do consumidor. Para escolher uma nova revisão, atualize as três tags no overlay depois de confirmar a publicação no Docker Hub.
+
+Na primeira implantação, execute `kubectl --context docker-desktop apply -f k8s/namespace.yaml` e crie o Secret `rabbitmq-credenciais` conforme a seção anterior. Use o Secret existente nas implantações seguintes.
+
+Na troca de imagens locais para as do Docker Hub, ou quando mudar a imagem do consumidor, o Job existente precisa ser recriado porque o Kubernetes não permite alterar a imagem no template de um Job concluído. Nesse caso, execute `kubectl --context docker-desktop -n fiap-fase4 delete job topologia --ignore-not-found` antes de aplicar o overlay.
+
+```sh
+kubectl --context docker-desktop apply -k k8s-dockerhub
+kubectl --context docker-desktop -n fiap-fase4 wait --for=condition=complete job/topologia --timeout=300s
+kubectl --context docker-desktop -n fiap-fase4 rollout status deployment --timeout=120s
+```
+
+Com o Ingress já configurado, abra <http://localhost:5086> e envie duas notas para testar a consulta do resultado. Para preparar o acesso pela primeira vez, siga a seção [Acessar o frontend por Ingress](#acessar-o-frontend-por-ingress).
 
 ### Acessar a tela e o painel
 
