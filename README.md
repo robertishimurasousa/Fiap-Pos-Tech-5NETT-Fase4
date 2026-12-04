@@ -2,7 +2,7 @@
 
 Atividade substitutiva da **Pós Tech em Arquitetura de Sistemas .NET com Azure**. O projeto demonstra a comunicação assíncrona entre dois microsserviços ASP.NET Core com MassTransit e RabbitMQ. Uma tela permite enviar duas notas e consultar o resultado pelo identificador recebido no envio.
 
-[Arquitetura](#arquitetura) · [Cenário e contratos](#cenário-e-contratos) · [Docker Compose](#execução-no-docker-compose) · [Kubernetes](#execução-no-kubernetes) · [Validação](#validação) · [Demonstração em vídeo](#demonstração-em-vídeo)
+[Arquitetura](#arquitetura) · [Cenário e contratos](#cenário-e-contratos) · [Docker Compose](#execução-no-docker-compose) · [Kubernetes](#execução-no-kubernetes) · [Imagens no Docker Hub](#imagens-no-docker-hub) · [Validação](#validação) · [Demonstração em vídeo](#demonstração-em-vídeo)
 
 O fluxo foi validado localmente no Docker Compose e no Kubernetes do Docker Desktop. A gravação da demonstração é a próxima etapa da atividade.
 
@@ -197,6 +197,27 @@ docker --context desktop-linux compose -f k8s/ingress/acesso-local.yaml up -d --
 O contêiner de acesso vincula a porta `5086` a `127.0.0.1` no Mac e encaminha a conexão pela rede Docker `kind`. O controlador do cluster recebe o tráfego na porta `18086` do nó, configurada como `hostPort`. Essa porta permite o encaminhamento local mesmo quando o `kube-proxy` está indisponível. A regra do Ingress usa o host `localhost`.
 
 O contêiner de acesso roda em segundo plano no Docker Desktop. Para verificar a rota, execute `curl -fsS http://localhost:5086/health`. O painel do RabbitMQ continua disponível pelo encaminhamento da seção anterior.
+
+## Imagens no Docker Hub
+
+O workflow [Imagens no Docker Hub](.github/workflows/dockerhub.yml) constrói os três projetos para `linux/amd64` e `linux/arm64`. O destino é [`robertsousa/fiap-pos-tech-5nett-fase4`](https://hub.docker.com/r/robertsousa/fiap-pos-tech-5nett-fase4/tags).
+
+| Projeto | Tag publicada | Comando do contêiner |
+| --- | --- | --- |
+| `Produtor.Api` | `produtor-<sha>` | `Produtor.Api.dll` |
+| `Consumidor.Api` | `consumidor-<sha>` | `Consumidor.Api.dll` |
+| `Frontend` | `frontend-<sha>` | `Frontend.dll` |
+
+Pull requests para `main` validam o fluxo no Compose. Após mudanças no código, na configuração de build ou nos testes de integração, um push para `main` executa a validação e publica as imagens se os testes passarem. Na aba **Actions**, também é possível abrir **Imagens no Docker Hub** e usar **Run workflow** na `main`.
+
+A publicação usa os secrets `DOCKER_USER` e `DOCKER_TOKEN` do GitHub. O token precisa ter permissão de escrita no repositório do Docker Hub. Depois que os três jobs de publicação passarem, use o SHA completo daquela execução para baixar as imagens da mesma revisão.
+
+```sh
+REVISAO=sha-completo-da-execucao
+docker pull "robertsousa/fiap-pos-tech-5nett-fase4:frontend-${REVISAO}"
+```
+
+As imagens usam `dotnet` como ponto de entrada. O Compose e os manifestos do Kubernetes passam a DLL indicada na tabela e configuram as dependências de cada serviço. Para reproduzir a atividade localmente com o código do checkout, siga os passos de build nas seções anteriores.
 
 ## Validação
 

@@ -8,7 +8,7 @@ verificar_http() {
     porta_interna=$2
     rota=$3
     endereco=$(docker compose port "$servico" "$porta_interna")
-    status=$(curl --silent --show-error --max-time 5 --retry 3 --retry-connrefused \
+    status=$(curl --silent --show-error --max-time 5 --retry 3 --retry-all-errors \
         --output /dev/null --write-out '%{http_code}' "http://$endereco$rota")
     if [ "$status" != 200 ]; then
         printf '%s %s retornou HTTP %s (esperado 200)\n' "$servico" "$rota" "$status" >&2
