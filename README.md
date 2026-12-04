@@ -212,7 +212,13 @@ docker --context desktop-linux compose \
 curl -fsS https://fiap-5nett-fase4.local.br/health
 ```
 
-O contêiner de acesso recebe as requisições do Local Proxy pela rede `local-proxy` e as encaminha pela rede `kind` à porta `18086` do nó. O Kubernetes reconhece os hosts `fiap-5nett-fase4.local.br` e `localhost`. Para usar apenas <http://localhost:5086>, inicie o Compose com `-f k8s/ingress/acesso-local.yaml`. O painel do RabbitMQ é acessado pelo encaminhamento da seção anterior.
+O contêiner de acesso recebe as requisições do Local Proxy pela rede `local-proxy` e as encaminha pela rede `kind` à porta `18086` do nó. O Kubernetes reconhece os hosts `fiap-5nett-fase4.local.br` e `localhost`. Para usar apenas <http://localhost:5086>, inicie o Compose com `-f k8s/ingress/acesso-local.yaml`.
+
+### Acessar o painel do RabbitMQ por HTTPS
+
+O mesmo controlador de Ingress local disponibiliza o [painel do RabbitMQ](https://rabbitmq-fiap-fase4.local.br). Os comandos da seção anterior configuram os dois endereços HTTPS. O host do painel usa o certificado local `*.local.br` e encaminha as requisições à porta de gerenciamento `15672` do Service `rabbitmq`. Os serviços .NET continuam usando a porta AMQP `5672` dentro do cluster.
+
+Entre com as credenciais do Secret `rabbitmq-credenciais` no namespace `fiap-fase4`, conforme [Acessar a tela e o painel](#acessar-a-tela-e-o-painel). O encaminhamento na porta `15674` também pode ser usado quando o Local Proxy estiver desligado.
 
 ### Acessar o Argo CD local por HTTPS
 
