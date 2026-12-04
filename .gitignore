@@ -10,7 +10,10 @@ build/
 .env.development.local
 .env.test.local
 .env.production.local
+/docs/fase 4.pdf
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 lerna-debug.log*
+[Bb]in/
+[Oo]bj/

@@ -1,35 +1,272 @@
 # FIAP 5NETT — Fase 4
 
-Projeto da **atividade substitutiva da Pós Tech em Arquitetura de Sistemas .NET com Azure — FIAP 5NETT**. A proposta é demonstrar a comunicação assíncrona entre dois microsserviços .NET usando MassTransit e RabbitMQ.
+Atividade substitutiva da **Pós Tech em Arquitetura de Sistemas .NET com Azure**. O projeto demonstra a comunicação assíncrona entre dois microsserviços ASP.NET Core com MassTransit e RabbitMQ. Uma tela permite enviar duas notas e consultar o resultado pelo identificador recebido no envio.
 
-[Arquitetura](#arquitetura) · [Execução local](#execução-local) · [Validação](#validação) · [Demonstração em vídeo](#demonstração-em-vídeo)
+[Arquitetura](#arquitetura) · [Cenário e contratos](#cenário-e-contratos) · [Docker Compose](#execução-no-docker-compose) · [Kubernetes](#execução-no-kubernetes) · [Validação](#validação) · [Demonstração em vídeo](#demonstração-em-vídeo)
 
-**Estado atual.** O repositório está na etapa de preparação. O cenário de negócio e o contrato da mensagem serão definidos antes da implementação.
+O fluxo foi validado localmente no Docker Compose e no Kubernetes do Docker Desktop. A gravação da demonstração é a próxima etapa da atividade.
 
 ## Arquitetura
 
-![Fluxo assíncrono da Fase 4. O produtor .NET envia uma mensagem pelo MassTransit ao RabbitMQ, que a encaminha ao consumidor .NET para processamento.](docs/images/fluxo-mensageria.png)
+![O frontend envia as notas ao produtor e consulta o consumidor. O produtor envia uma mensagem pelo MassTransit à fila do RabbitMQ. O consumidor processa a mensagem e grava o resultado no SQLite.](docs/images/fluxo-mensageria.png)
 
-| Componente | Responsabilidade prevista |
+| Caminho | Responsabilidade |
 | --- | --- |
-| Produtor | Enviar uma mensagem pelo MassTransit. |
-| RabbitMQ | Receber a mensagem e encaminhá-la ao consumidor. |
-| Consumidor | Receber a mensagem pelo MassTransit e processar os dados. |
+| [`src/Frontend/`](src/Frontend/) | Entrega a página e encaminha as chamadas HTTP do navegador às APIs. |
+| [`src/Produtor.Api/`](src/Produtor.Api/) | Valida as notas, gera o ID e envia a mensagem à fila pelo MassTransit. |
+| RabbitMQ | Mantém a fila durável `processar-resultados` e entrega as mensagens quando o consumidor está disponível. |
+| [`src/Consumidor.Api/`](src/Consumidor.Api/) | Consome a mensagem, calcula o resultado, persiste em SQLite e expõe a consulta pelo ID. |
+| [`src/Contratos/`](src/Contratos/) | Define a mensagem compartilhada pelas duas APIs. |
+| [`compose.yaml`](compose.yaml) e [`k8s/`](k8s/) | Descrevem os ambientes locais. O serviço ou Job `topologia` provisiona a fila. |
+| [`tests/`](tests/) | Reúne as verificações de ambiente, mensageria e navegador. |
 
-O enunciado deixa livre a escolha do objeto enviado entre os projetos.
+O navegador chama o próprio frontend em `/api/solicitacoes` e `/api/resultados/{id}`. O servidor ASP.NET Core do frontend encaminha o envio à API produtora e a consulta à API consumidora. As duas APIs comunicam-se por RabbitMQ. O mesmo ID aparece na aceitação HTTP, na mensagem, nos logs e no resultado persistido.
 
-## Execução local
+As aplicações usam o [Dockerfile compartilhado](Dockerfile), com uma imagem por projeto. O Compose constrói as imagens durante a subida. No Kubernetes local, as três imagens são construídas no Docker Desktop antes da aplicação dos manifestos.
 
-O fluxo vai exigir o SDK .NET, uma instância do RabbitMQ e os dois projetos configurados com MassTransit. As versões, a configuração do ambiente e os comandos para iniciar e executar o cenário serão documentados junto com a implementação.
+## Cenário e contratos
+
+A tela aceita duas notas de **0 a 10**, inclusive. A média aritmética é calculada em decimal. A situação é **Aprovado** para média igual ou superior a 7 e **Reprovado** para média inferior a 7. A classificação usa a média antes de qualquer formatação.
+
+| Notas | Média | Comportamento |
+| --- | --- | --- |
+| 6 e 8 | 7 | Aprovado no limite |
+| 6,99 e 7 | 6,995 | Reprovado, com a precisão decimal preservada |
+| 0 e 10 | 5 | Reprovado, com ambos os extremos aceitos |
+| 11 e 8 | | A tela bloqueia o envio. A API rejeita a entrada com HTTP `400`. |
+
+| Serviço e rota | Respostas |
+| --- | --- |
+| Produtor · `POST /solicitacoes` | `202` com `solicitacaoId` após a confirmação do RabbitMQ, `400` para entradas inválidas, `503` se o envio ficar sem confirmação. |
+| Consumidor · `GET /resultados/{id}` | `200` com o resultado, `404` enquanto o ID estiver sem resultado ou for desconhecido. |
+| Frontend · `POST /api/solicitacoes` | Repassa a solicitação ao produtor. |
+| Frontend · `GET /api/resultados/{id}` | Repassa a consulta ao consumidor. A tela consulta automaticamente por até 30 segundos e oferece **Consultar novamente** para retomar pelo mesmo ID. |
+
+No corpo JSON, envie `nota1` e `nota2` como números. O consumidor calcula a média a partir dos valores da mensagem. O SQLite usa o ID como chave, e uma nova entrega com o mesmo ID preserva o primeiro resultado gravado.
+
+### Exemplo HTTP no Compose
+
+Depois de iniciar o ambiente nas portas padrão, envie duas notas à API produtora.
+
+```sh
+curl -i http://127.0.0.1:5081/solicitacoes \
+  -H 'Content-Type: application/json' \
+  -d '{"nota1":6,"nota2":8}'
+```
+
+Copie o `solicitacaoId` retornado pelo `202` e substitua o UUID abaixo pelo valor recebido.
+
+```sh
+curl -i http://127.0.0.1:5082/resultados/c5ddee1f-c9d0-4bf9-b10b-dfd730eac377
+```
+
+Para as notas do exemplo, o corpo de uma resposta `200` tem este formato.
+
+```json
+{
+  "solicitacaoId": "c5ddee1f-c9d0-4bf9-b10b-dfd730eac377",
+  "media": 7,
+  "situacao": "Aprovado"
+}
+```
+
+## Execução no Docker Compose
+
+### Pré-requisitos
+
+- Docker Desktop com Docker Compose.
+- `openssl` para gerar a credencial local.
+- SDK .NET 10, conforme [`global.json`](global.json), para compilar fora dos contêineres.
+
+Na raiz do repositório, crie um `.env` local caso ainda não exista. O [`.env.example`](.env.example) documenta os nomes das variáveis.
+
+```sh
+if [ ! -f .env ]; then
+  (umask 077; printf 'RABBITMQ_DEFAULT_USER=fiap\nRABBITMQ_DEFAULT_PASS=%s\n' "$(openssl rand -hex 24)" > .env)
+fi
+docker compose config --quiet
+docker compose up -d --build --wait
+docker compose ps
+```
+
+| Serviço | Endereço padrão | Variável de porta |
+| --- | --- | --- |
+| Frontend | <http://127.0.0.1:5080> | `FASE4_FRONTEND_PORTA` |
+| API produtora | <http://127.0.0.1:5081/health> | `FASE4_PRODUTOR_PORTA` |
+| API consumidora | <http://127.0.0.1:5082/health> | `FASE4_CONSUMIDOR_PORTA` |
+| Painel RabbitMQ | <http://127.0.0.1:15672> | `FASE4_RABBITMQ_PAINEL_PORTA` |
+| RabbitMQ (AMQP) | `127.0.0.1:5672` | `FASE4_RABBITMQ_AMQP_PORTA` |
+
+As portas do Compose são publicadas em loopback. Para mudar uma delas, defina a variável correspondente no `.env`. Use as credenciais desse arquivo para entrar no painel. O produtor espera até 5 segundos pela confirmação do RabbitMQ. Você pode ajustar o prazo entre 1 e 30 segundos com `FASE4_PRAZO_ENVIO_SEGUNDOS`.
+
+O endpoint `/health` informa se o processo HTTP responde. Nas APIs, `/ready` também verifica o transporte de mensagens. Use o painel do RabbitMQ para conferir as conexões `fiap-produtor` e `fiap-consumidor`. Os volumes `dados-rabbitmq` e `dados-resultados` guardam os dados do broker e o banco SQLite.
+
+Para parar os contêineres preservando os volumes, use `docker compose stop`. Para remover os contêineres e a rede do projeto, use `docker compose down`.
+
+### Compilar com o SDK
+
+```sh
+dotnet build Fiap.Fase4.slnx --configuration Release
+```
+
+## Execução no Kubernetes
+
+### Preparar o Docker Desktop
+
+Ative o Kubernetes e o armazenamento de imagens `containerd` no Docker Desktop. Verifique se o contexto `docker-desktop` tem nós prontos e uma classe de armazenamento padrão.
+
+```sh
+kubectl --context docker-desktop get nodes
+kubectl --context docker-desktop get storageclass
+```
+
+O [Kustomize](k8s/kustomization.yaml) aplica os recursos no namespace `fiap-fase4`. Há um Deployment por aplicação, um StatefulSet para o RabbitMQ e um Job para criar a fila. O RabbitMQ e o consumidor têm PVCs próprios. As duas APIs e o RabbitMQ usam Services headless para descobrir os pods por DNS. O consumidor opera com uma réplica e usa SQLite no volume `dados-resultados`.
+
+### Construir e implantar
+
+Execute da raiz do repositório.
+
+```sh
+docker --context desktop-linux build --build-arg PROJETO=Produtor.Api -t fiap-fase4-produtor:k8s .
+docker --context desktop-linux build --build-arg PROJETO=Consumidor.Api -t fiap-fase4-consumidor:k8s .
+docker --context desktop-linux build --build-arg PROJETO=Frontend -t fiap-fase4-frontend:k8s .
+kubectl --context docker-desktop apply -f k8s/namespace.yaml
+```
+
+No primeiro uso, crie o Secret `rabbitmq-credenciais` no namespace. As subidas seguintes usam a credencial já cadastrada. O Kubernetes lê `RabbitMq__User` e `RabbitMq__Pass` do Secret. O manifesto do broker entrega esses valores ao contêiner como `RABBITMQ_DEFAULT_USER` e `RABBITMQ_DEFAULT_PASS`.
+
+```sh
+(
+  set -e
+  credenciais=$(kubectl --context docker-desktop -n fiap-fase4 get secret rabbitmq-credenciais --ignore-not-found -o name)
+  if [ -z "$credenciais" ]; then
+    senha=$(openssl rand -hex 24)
+    printf 'RabbitMq__User=fiap\nRabbitMq__Pass=%s\n' "$senha" |
+      kubectl --context docker-desktop -n fiap-fase4 create secret generic rabbitmq-credenciais --from-env-file=/dev/stdin
+  fi
+)
+kubectl --context docker-desktop apply --dry-run=server -k k8s
+kubectl --context docker-desktop apply -k k8s
+kubectl --context docker-desktop -n fiap-fase4 wait --for=condition=complete job/topologia --timeout=300s
+kubectl --context docker-desktop -n fiap-fase4 rollout status deployment --timeout=120s
+kubectl --context docker-desktop -n fiap-fase4 get pods,deployments,pvc
+```
+
+Para reconstruir uma imagem, use a nova tag no comando de build e em `k8s/kustomization.yaml`. Se a imagem do consumidor ou a configuração de conexão do Job mudar, recrie o Job `topologia` ao reaplicar os manifestos.
+
+### Acessar a tela e o painel
+
+Mantenha um encaminhamento por terminal.
+
+```sh
+kubectl --context docker-desktop -n fiap-fase4 port-forward svc/frontend 5084:8080
+```
+
+```sh
+kubectl --context docker-desktop -n fiap-fase4 port-forward svc/rabbitmq 15674:15672
+```
+
+| Endereço local | Destino |
+| --- | --- |
+| <http://127.0.0.1:5084> | Porta `8080` do pod do frontend |
+| <http://127.0.0.1:15674> | Porta `15672` do painel RabbitMQ |
+
+Entre no painel com o usuário `fiap` quando usar o Secret criado no exemplo. No macOS, este comando copia a senha do Secret para colar no formulário. Faça o login antes de iniciar uma gravação.
+
+```sh
+kubectl --context docker-desktop -n fiap-fase4 get secret rabbitmq-credenciais \
+  -o jsonpath='{.data.RabbitMq__Pass}' | base64 -d | pbcopy
+```
+
+Se um endereço parar de responder, confira se o pod está pronto e abra novamente o `port-forward`. Se o painel mostrar `Not_Authorized`, confirme a porta e use a credencial do ambiente correspondente. A porta `15674` usa o Secret do Kubernetes e a `15672` usa o `.env` do Compose.
+
+Para acompanhar os workloads no Rider ou no VS Code, selecione o contexto `docker-desktop` e o namespace `fiap-fase4`.
 
 ## Validação
 
-O critério da FIAP é verificar se a comunicação entre os microsserviços é assíncrona e passa pelo RabbitMQ. A validação do cenário seguirá a mesma mensagem ao longo do fluxo.
+### Roteiro de ponta a ponta
 
-- [ ] Confirmar o envio dos dados pelo produtor.
-- [ ] Confirmar o recebimento da mensagem pelo RabbitMQ.
-- [ ] Confirmar o processamento dos mesmos dados pelo consumidor.
+Use uma fila `processar-resultados` vazia e abra a tela e o painel do mesmo ambiente. No painel, a aba **Queues and Streams** mostra quantas mensagens estão disponíveis em **Ready** e quantas aguardam confirmação em **Unacked**.
+
+1. Pause o consumidor. No Compose, execute `docker compose stop consumidor`. No Kubernetes, reduza o Deployment a zero e confirme que o pod saiu.
+
+   ```sh
+   kubectl --context docker-desktop -n fiap-fase4 scale deployment/consumidor --replicas=0
+   kubectl --context docker-desktop -n fiap-fase4 get pods -l app=consumidor
+   ```
+
+2. Envie as notas **6** e **8** pelo frontend. Na aba de rede do navegador, confira o `202` de `POST /api/solicitacoes`. Guarde o ID da tela e confirme **Consulta indisponível**.
+3. No RabbitMQ, confira **`Ready = 1`** em `processar-resultados`.
+4. Religue o consumidor. No Compose, execute `docker compose start consumidor`. No Kubernetes, volte a uma réplica e aguarde o rollout.
+
+   ```sh
+   kubectl --context docker-desktop -n fiap-fase4 scale deployment/consumidor --replicas=1
+   kubectl --context docker-desktop -n fiap-fase4 rollout status deployment/consumidor --timeout=120s
+   ```
+
+5. Clique em **Consultar novamente**. Confira o **mesmo ID**, a média **7** e a situação **Aprovado**. Volte ao painel e confirme `Ready = 0` e `Unacked = 0`.
+6. Mostre a confirmação de envio e a gravação do resultado nos logs das duas APIs. No Compose, use `docker compose logs produtor consumidor`. No Kubernetes, use os comandos abaixo.
+
+   ```sh
+   kubectl --context docker-desktop -n fiap-fase4 logs deployment/produtor
+   kubectl --context docker-desktop -n fiap-fase4 logs deployment/consumidor
+   ```
+
+### Verificações automatizadas
+
+Com o Compose em execução, o smoke checa as sondas HTTP, a página inicial, o RabbitMQ e seu painel. O teste de mensageria verifica a prontidão, as conexões e a fila durável.
+
+```sh
+sh tests/smoke-compose.sh
+python3 tests/smoke-mensageria.py
+```
+
+Use um projeto Compose isolado para os testes que param serviços, reenfileiram mensagens ou recriam o consumidor. Com o `.env` já configurado, o exemplo abaixo usa portas alternativas. Escolha portas livres se as do exemplo estiverem ocupadas.
+
+```sh
+(
+  set -e
+  export COMPOSE_PROJECT_NAME="fiap-fase4-teste-$$"
+  export FASE4_FRONTEND_PORTA=15080 FASE4_PRODUTOR_PORTA=15081 FASE4_CONSUMIDOR_PORTA=15082
+  export FASE4_RABBITMQ_AMQP_PORTA=15673 FASE4_RABBITMQ_PAINEL_PORTA=15675
+  trap 'docker compose down --volumes' EXIT
+
+  docker compose up -d --build --wait
+  python3 tests/smoke-mensageria.py --consumidor
+  docker compose stop consumidor
+  python3 tests/smoke-mensageria.py --produtor
+  docker compose start consumidor
+)
+```
+
+O teste do consumidor verifica a consulta, os limites das notas, a precisão decimal, as reentregas e a persistência ao recriar o contêiner. O teste do produtor confere os aceites, as respostas a entradas inválidas e a correlação entre os IDs devolvidos pela API e os dados na fila.
+
+Para simular uma queda do RabbitMQ em um Compose de teste, use os modos de indisponibilidade.
+
+```sh
+docker compose stop rabbitmq
+python3 tests/smoke-mensageria.py --broker-indisponivel
+python3 tests/smoke-mensageria.py --produtor --broker-indisponivel
+docker compose up -d --wait rabbitmq
+python3 tests/smoke-mensageria.py
+```
+
+A suíte de navegador usa Node.js, npm e Playwright com WebKit. Há testes do envio real, de validação por teclado, de precisão decimal e da recuperação da consulta.
+
+```sh
+npm --prefix tests/frontend ci
+npm --prefix tests/frontend exec -- playwright install webkit
+FASE4_FRONTEND_URL="http://$(docker compose port frontend 8080)" npm --prefix tests/frontend test
+```
+
+Para usar o frontend do Kubernetes, execute o mesmo teste com `FASE4_FRONTEND_URL=http://127.0.0.1:5084` enquanto o encaminhamento estiver aberto e o consumidor estiver pronto.
 
 ## Demonstração em vídeo
 
-O vídeo é o entregável acadêmico. Ele deverá mostrar os três passos do fluxo em execução, do envio dos dados ao processamento pelo consumidor. O link será acrescentado ao README quando o vídeo estiver disponível.
+O entregável acadêmico é o vídeo mostrando o envio pelo produtor, a mensagem aguardando no RabbitMQ e o processamento pelo consumidor. O [roteiro de ponta a ponta](#roteiro-de-ponta-a-ponta) descreve a sequência para registrar o mesmo ID na tela e nos logs. O link do vídeo será acrescentado aqui após a gravação.
+
+## Segurança e licença
+
+Use notas fictícias e mantenha o painel administrativo em acesso local. O projeto tem uma [política de segurança](SECURITY.md) com instruções para relatos privados.
+
+O código e a documentação originais deste repositório estão sob a [licença MIT](LICENSE.md). As dependências e os materiais institucionais da FIAP seguem suas próprias condições.
