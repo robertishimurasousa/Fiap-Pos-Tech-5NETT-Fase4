@@ -1,0 +1,128 @@
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: argocd-local
+spec:
+  controller: traefik.io/ingress-controller
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: argocd-ingress-local
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: argocd-ingress-local
+rules:
+  - apiGroups: [""]
+    resources: [services, secrets]
+    verbs: [get, list, watch]
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses/status]
+    resourceNames: [argocd-local]
+    verbs: [update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: argocd-ingress-local
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: argocd-ingress-local
+subjects:
+  - kind: ServiceAccount
+    name: argocd-ingress-local
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: argocd-ingress-local
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingressclasses]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: argocd-ingress-local
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: argocd-ingress-local
+subjects:
+  - kind: ServiceAccount
+    name: argocd-ingress-local
+    namespace: argocd
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: argocd-ingress-local
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: argocd-ingress-local
+  template:
+    metadata:
+      labels:
+        app: argocd-ingress-local
+    spec:
+      serviceAccountName: argocd-ingress-local
+      nodeSelector:
+        kubernetes.io/hostname: desktop-worker
+      containers:
+        - name: traefik
+          image: traefik:v3.8.0
+          args:
+            - --entrypoints.web.address=:8000
+            - --providers.kubernetesingress=true
+            - --providers.kubernetesingress.namespaces=argocd
+            - --providers.kubernetesingress.ingressclass=argocd-local
+            - --providers.kubernetesingress.ingressendpoint.hostname=argocd.local.br
+          ports:
+            - name: web
+              containerPort: 8000
+              hostPort: 18087
+          readinessProbe:
+            tcpSocket:
+              port: web
+            periodSeconds: 2
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 65532
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: argocd-local
+spec:
+  ingressClassName: argocd-local
+  rules:
+    - host: argocd.local.br
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: argocd-server
+                port:
+                  name: http

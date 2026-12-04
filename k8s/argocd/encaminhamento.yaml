@@ -1,0 +1,11 @@
+tcp:
+  routers:
+    ingress-argocd:
+      entryPoints: [local]
+      rule: "HostSNI(`*`)"
+      service: ingress-argocd
+  services:
+    ingress-argocd:
+      loadBalancer:
+        servers:
+          - address: desktop-worker:18087

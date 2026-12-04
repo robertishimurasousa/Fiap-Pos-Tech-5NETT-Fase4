@@ -214,6 +214,25 @@ O contêiner de acesso vincula a porta `5086` a `127.0.0.1` no Mac e encaminha a
 
 O contêiner de acesso roda em segundo plano no Docker Desktop. Para verificar a rota, execute `curl -fsS http://localhost:5086/health`. O painel do RabbitMQ continua disponível pelo encaminhamento da seção anterior.
 
+### Acessar o Argo CD local por HTTPS
+
+Com o Argo CD instalado no namespace `argocd`, o [Ingress local do Argo CD](k8s/argocd/ingress.yaml) publica o painel em <https://argocd.local.br>. O gateway Traefik do Local Proxy na porta `443` oferece o TLS com o certificado `*.local.br` do mkcert. O contêiner de encaminhamento na rede `local-proxy` repassa as requisições ao Ingress do Kubernetes pela rede `kind`. Dentro dessa rede, o Argo CD atende por HTTP.
+
+Com o Local Proxy ativo e o DNS `*.local.br` resolvendo para `127.0.0.1`, execute da raiz do repositório.
+
+```sh
+kubectl --context docker-desktop apply -k k8s/argocd
+kubectl --context docker-desktop -n argocd patch configmap argocd-cm \
+  --type=merge -p '{"data":{"url":"https://argocd.local.br"}}'
+kubectl --context docker-desktop -n argocd patch configmap argocd-cmd-params-cm \
+  --type=merge -p '{"data":{"server.insecure":"true"}}'
+kubectl --context docker-desktop -n argocd rollout restart deployment/argocd-server
+kubectl --context docker-desktop -n argocd rollout status deployment/argocd-server --timeout=120s
+kubectl --context docker-desktop -n argocd rollout status deployment/argocd-ingress-local --timeout=120s
+docker --context desktop-linux compose -f k8s/argocd/acesso-local.yaml up -d --wait
+curl -fsS https://argocd.local.br/api/version
+```
+
 ## Imagens no Docker Hub
 
 O workflow [Imagens no Docker Hub](.github/workflows/dockerhub.yml) constrói os três projetos para `linux/amd64` e `linux/arm64`. O destino é [`robertsousa/fiap-pos-tech-5nett-fase4`](https://hub.docker.com/r/robertsousa/fiap-pos-tech-5nett-fase4/tags).
