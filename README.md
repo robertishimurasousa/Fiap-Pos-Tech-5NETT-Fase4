@@ -156,11 +156,11 @@ Para reconstruir uma imagem, use a nova tag no comando de build e em `k8s/kustom
 
 ### Implantar com as imagens do Docker Hub
 
-O [overlay `k8s-dockerhub`](k8s-dockerhub/kustomization.yaml) usa as três tags de uma mesma revisão publicada pela Action. O Job `topologia` usa a imagem do consumidor. Para escolher uma nova revisão, atualize as três tags no overlay depois de confirmar a publicação no Docker Hub.
+O [overlay `k8s-dockerhub`](k8s-dockerhub/kustomization.yaml) usa as três tags de uma mesma revisão publicada pela Action. O Job `topologia` usa a imagem do consumidor. A Action atualiza as três tags juntas na `main` depois de publicar todas as imagens no Docker Hub.
 
 Na primeira implantação, execute `kubectl --context docker-desktop apply -f k8s/namespace.yaml` e crie o Secret `rabbitmq-credenciais` conforme a seção anterior. Use o Secret existente nas implantações seguintes.
 
-Na troca de imagens locais para as do Docker Hub, ou quando mudar a imagem do consumidor, o Job existente precisa ser recriado porque o Kubernetes não permite alterar a imagem no template de um Job concluído. Nesse caso, execute `kubectl --context docker-desktop -n fiap-fase4 delete job topologia --ignore-not-found` antes de aplicar o overlay.
+Na aplicação manual, recrie o Job ao trocar as imagens locais pelas do Docker Hub ou ao atualizar a imagem do consumidor. Execute `kubectl --context docker-desktop -n fiap-fase4 delete job topologia --ignore-not-found` antes de aplicar o overlay.
 
 ```sh
 kubectl --context docker-desktop apply -k k8s-dockerhub
@@ -232,6 +232,18 @@ kubectl --context docker-desktop -n argocd rollout status deployment/argocd-ingr
 docker --context desktop-linux compose -f k8s/argocd/acesso-local.yaml up -d --wait
 curl -fsS https://argocd.local.br/api/version
 ```
+
+### Atualizar o Kubernetes pelo Argo CD
+
+O [manifesto da aplicação `fiap-fase4`](k8s/argocd/fiap-fase4-application.yaml) configura o Argo CD para acompanhar a `main`, usar o caminho `k8s-dockerhub` e implantar no namespace `fiap-fase4` do próprio cluster. Aplique-o após instalar o Argo CD e preparar o Secret `rabbitmq-credenciais`.
+
+```sh
+kubectl --context docker-desktop apply -f k8s/argocd/fiap-fase4-application.yaml
+```
+
+Com o Auto Sync ativado, um novo commit com as três tags aciona a sincronização. A opção `ApplyOutOfSyncOnly` limita a aplicação aos recursos que mudaram. Quando muda a imagem do consumidor, o Argo CD recria o Job `topologia` para aplicar o novo template. O Job é o único recurso marcado para recriação forçada.
+
+O commit automático da Action usa o `GITHUB_TOKEN` com acesso de escrita apenas no job de promoção. A branch `main` precisa permitir esse push. O uso desse token evita que o commit de promoção dispare outra publicação. Confira no painel do Argo CD se a aplicação chega a **Synced** e **Healthy** e valide o resultado no [frontend](http://localhost:5086).
 
 ## Imagens no Docker Hub
 
