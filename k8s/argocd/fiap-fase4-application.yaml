@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: fiap-fase4
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/robertishimurasousa/Fiap-Pos-Tech-5NETT-Fase4.git
+    targetRevision: main
+    path: k8s-dockerhub
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: fiap-fase4
+  syncPolicy:
+    syncOptions:
+      - ApplyOutOfSyncOnly=true
+    automated:
+      enabled: true
+      prune: false
+      selfHeal: false

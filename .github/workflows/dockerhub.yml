@@ -10,8 +10,10 @@ on:
       - compose.yaml
       - global.json
       - src/**
+      - scripts/promover-dockerhub.py
       - tests/smoke-compose.sh
       - tests/smoke-mensageria.py
+      - tests/test_promover_dockerhub.py
   push:
     branches: [main]
     paths:
@@ -21,8 +23,10 @@ on:
       - compose.yaml
       - global.json
       - src/**
+      - scripts/promover-dockerhub.py
       - tests/smoke-compose.sh
       - tests/smoke-mensageria.py
+      - tests/test_promover_dockerhub.py
   workflow_dispatch:
 
 permissions:
@@ -41,6 +45,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Testar a promoção das imagens
+        run: python3 -m unittest discover -s tests -p 'test_promover_dockerhub.py'
 
       - name: Gerar senha temporária para o RabbitMQ
         run: |
@@ -98,3 +105,39 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: robertsousa/fiap-pos-tech-5nett-fase4:${{ matrix.componente }}-${{ github.sha }}
+
+  promover:
+    name: Atualizar as tags do overlay na main
+    needs: publicar
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: fase4-dockerhub-overlay-main
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Preparar as três tags da revisão publicada
+        run: python3 scripts/promover-dockerhub.py "$GITHUB_SHA"
+
+      - name: Publicar o overlay na main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          overlay=k8s-dockerhub/kustomization.yaml
+          if git diff --quiet -- "$overlay"; then
+            exit 0
+          fi
+
+          git add -- "$overlay"
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "chore(k8s): promova as imagens ${GITHUB_SHA:0:7}"
+          git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin HEAD:main
