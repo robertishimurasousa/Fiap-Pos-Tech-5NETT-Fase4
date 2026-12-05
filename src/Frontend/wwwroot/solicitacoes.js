@@ -1,4 +1,4 @@
-"use strict";
+import { iniciarHistorico } from "./historico.js";
 
 const intervaloConsulta = 2000;
 const prazoConsulta = 30000;
@@ -18,6 +18,14 @@ const textoMedia = document.getElementById("media");
 const textoSituacao = document.getElementById("situacao");
 let solicitacaoId;
 let acompanhamento;
+const historico = iniciarHistorico({
+    buscarResultado,
+    idEmAcompanhamento: () => acompanhamento?.id,
+    intervaloConsulta,
+    aoProcessar: (id, resultado) => {
+        if (id === solicitacaoId) exibirResultado(resultado);
+    }
+});
 
 function exibirEstado(tipo, titulo, detalhe) {
     estado.dataset.estado = tipo;
@@ -76,38 +84,43 @@ function pausarConsulta(consulta, titulo, detalhe) {
     botaoConsultar.hidden = false;
 }
 
+function exibirResultado({ media, situacao }) {
+    cancelarConsulta();
+    botaoConsultar.hidden = true;
+    textoMedia.textContent = media;
+    textoSituacao.textContent = situacao;
+    registroResultado.hidden = false;
+    exibirEstado("final", "Resultado disponível", `Média ${media}. ${situacao}.`);
+}
+
+async function buscarResultado(id, signal) {
+    const resposta = await fetch(`/api/resultados/${encodeURIComponent(id)}`, { cache: "no-store", signal });
+    if (resposta.status === 404) return null;
+    if (resposta.status !== 200) throw new Error("Consulta indisponível");
+
+    let mediaDecimal;
+    const resultado = JSON.parse(await resposta.text(), (chave, valor, origem) => {
+        if (chave === "media" && typeof valor === "number") mediaDecimal = origem?.source;
+        return valor;
+    });
+    if (resultado?.solicitacaoId !== id || !Number.isFinite(resultado.media) ||
+        !["Aprovado", "Reprovado"].includes(resultado.situacao)) {
+        throw new Error("Resultado inválido");
+    }
+    return { media: formatarMedia(resultado.media, mediaDecimal), situacao: resultado.situacao };
+}
+
 async function consultar(consulta) {
     try {
-        const resposta = await fetch(`/api/resultados/${consulta.id}`, {
-            cache: "no-store",
-            signal: consulta.controle.signal
-        });
+        const resultado = await buscarResultado(consulta.id, consulta.controle.signal);
         if (consulta !== acompanhamento) return;
-        if (resposta.status === 404) {
+        if (!resultado) {
             consulta.proxima = setTimeout(() => consultar(consulta), intervaloConsulta);
             return;
         }
-        if (resposta.status !== 200) {
-            throw new Error("Consulta indisponível");
-        }
 
-        let mediaDecimal;
-        const resultado = JSON.parse(await resposta.text(), (chave, valor, origem) => {
-            if (chave === "media" && typeof valor === "number") mediaDecimal = origem?.source;
-            return valor;
-        });
-        if (consulta !== acompanhamento) return;
-        if (resultado.solicitacaoId !== consulta.id || !Number.isFinite(resultado.media) ||
-            !["Aprovado", "Reprovado"].includes(resultado.situacao)) {
-            throw new Error("Resultado inválido");
-        }
-
-        cancelarConsulta();
-        const media = formatarMedia(resultado.media, mediaDecimal);
-        textoMedia.textContent = media;
-        textoSituacao.textContent = resultado.situacao;
-        registroResultado.hidden = false;
-        exibirEstado("final", "Resultado disponível", `Média ${media}. ${resultado.situacao}.`);
+        historico.concluir(consulta.id, resultado);
+        exibirResultado(resultado);
     } catch {
         pausarConsulta(consulta, "Consulta indisponível", "Tente consultar de novo para acompanhar o mesmo ID.");
     }
@@ -168,6 +181,7 @@ async function enviar(evento) {
         solicitacaoId = aceite.solicitacaoId;
         textoId.textContent = solicitacaoId;
         registroId.hidden = false;
+        historico.registrar(solicitacaoId);
         iniciarConsulta(solicitacaoId);
     } catch {
         exibirEstado("aviso", "Envio indisponível", "As notas foram mantidas no formulário. Tente enviar novamente.");

@@ -38,7 +38,7 @@ test("usa as APIs reais para enviar as notas e exibir a média", async (t) => {
     assert.equal(resposta.status(), 202);
     const { solicitacaoId } = await resposta.json();
     assert.match(solicitacaoId, /^[0-9a-f-]{36}$/i);
-    await pagina.getByText(solicitacaoId, { exact: true }).waitFor();
+    await pagina.getByRole("region", { name: "Acompanhamento" }).getByText(solicitacaoId, { exact: true }).waitFor();
     await pagina.getByText("Aprovado", { exact: true }).waitFor();
     assert.equal(await pagina.locator("output").textContent(), "7");
 });
@@ -97,7 +97,7 @@ test("envia uma vez, aguarda um 404 e para de consultar ao exibir 6,995", async 
         liberarEnvio();
     }
     await pagina.getByText("Aguardando processamento", { exact: true }).waitFor();
-    await pagina.getByText(id, { exact: true }).waitFor();
+    await pagina.getByRole("region", { name: "Acompanhamento" }).getByText(id, { exact: true }).waitFor();
     await resultadoPendente;
     await pagina.clock.runFor(2200);
     await pagina.getByText("Reprovado", { exact: true }).waitFor();
@@ -160,11 +160,79 @@ test("permite retomar pelo mesmo ID após falha de consulta ou fim do prazo", as
     await resultadoPendente;
     await pagina.clock.fastForward(30000);
     await pagina.getByText("Consulta automática pausada", { exact: true }).waitFor();
-    await pagina.getByText(id, { exact: true }).waitFor();
+    await pagina.getByRole("region", { name: "Acompanhamento" }).getByText(id, { exact: true }).waitFor();
 
     resposta = 200;
     await pagina.getByRole("button", { name: "Consultar novamente" }).click();
     await pagina.getByText("Aprovado", { exact: true }).waitFor();
     assert.ok(idsConsultados.length >= 3);
     assert.ok(idsConsultados.every(consultado => consultado === id));
+});
+
+test("pagina os envios mais recentes e atualiza um pendente após recarregar", async (t) => {
+    const pagina = await abrirPagina(t, { width: 320, height: 780 });
+    await pagina.clock.install();
+    const ids = Array.from({ length: 11 }, (_, indice) => `c5ddee1f-c9d0-4bf9-b10b-${String(indice).padStart(12, "0")}`);
+    let aceitos = 0;
+    let resultadoDisponivel = false;
+    await pagina.route("**/api/solicitacoes", rota =>
+        rota.fulfill({ status: 202, json: { solicitacaoId: ids[aceitos++] } }));
+    await pagina.route("**/api/resultados/*", rota => {
+        const solicitacaoId = rota.request().url().split("/").at(-1);
+        if (resultadoDisponivel && solicitacaoId === ids[0]) {
+            return rota.fulfill({ json: { solicitacaoId, media: 6.995, situacao: "Reprovado" } });
+        }
+        return rota.fulfill({ status: 404 });
+    });
+    await pagina.goto(baseUrl);
+    const tabela = pagina.getByRole("table", { name: "Histórico de solicitações" });
+    await tabela.getByText("Nenhuma solicitação enviada.").waitFor();
+    for (const solicitacaoId of ids) {
+        await enviar(pagina);
+        await tabela.getByRole("row", { name: new RegExp(solicitacaoId) }).getByText("Pendente", { exact: true }).waitFor();
+        await pagina.clock.runFor(50);
+    }
+
+    const anterior = pagina.getByRole("button", { name: "Anterior", exact: true });
+    const proxima = pagina.getByRole("button", { name: "Próxima", exact: true });
+    assert.deepEqual(await tabela.locator("tbody code").allTextContents(), ids.slice(1).reverse());
+    assert.equal(await anterior.isDisabled(), true);
+    await proxima.click();
+    assert.deepEqual(await tabela.locator("tbody code").allTextContents(), [ids[0]]);
+    assert.equal(await proxima.isDisabled(), true);
+    await anterior.click();
+    assert.equal(await tabela.locator("tbody code").count(), 10);
+
+    await pagina.reload();
+    await proxima.click();
+    const maisAntiga = tabela.getByRole("row", { name: new RegExp(ids[0]) });
+    await maisAntiga.getByText("Pendente", { exact: true }).waitFor();
+    resultadoDisponivel = true;
+    await pagina.clock.runFor(2200);
+    await maisAntiga.getByText("Processado", { exact: true }).waitFor();
+    await maisAntiga.getByText("Média 6,995 · Reprovado", { exact: true }).waitFor();
+    resultadoDisponivel = false;
+    await pagina.reload();
+    await proxima.click();
+    await maisAntiga.getByText("Processado", { exact: true }).waitFor();
+    assert.equal(await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+});
+
+test("atualiza o acompanhamento quando a consulta volta a responder", async (t) => {
+    const pagina = await abrirPagina(t);
+    await pagina.clock.install();
+    let indisponivel = true;
+    await pagina.route("**/api/solicitacoes", rota => rota.fulfill({ status: 202, json: { solicitacaoId: id } }));
+    await pagina.route("**/api/resultados/*", rota => indisponivel
+        ? rota.fulfill({ status: 503 })
+        : rota.fulfill({ json: { solicitacaoId: id, media: 7, situacao: "Aprovado" } }));
+    await pagina.goto(baseUrl);
+    await enviar(pagina);
+    const acompanhamento = pagina.getByRole("region", { name: "Acompanhamento" });
+    await acompanhamento.getByText("Consulta indisponível", { exact: true }).waitFor();
+    indisponivel = false;
+    await pagina.clock.runFor(2200);
+    await pagina.getByRole("table", { name: "Histórico de solicitações" }).getByText("Processado").waitFor();
+    await acompanhamento.getByText("Resultado disponível", { exact: true }).waitFor();
+    assert.equal(await acompanhamento.locator("output").textContent(), "7");
 });
