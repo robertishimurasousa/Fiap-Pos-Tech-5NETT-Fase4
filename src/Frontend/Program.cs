@@ -15,7 +15,13 @@ builder.Services.AddHttpClient("consumidor", cliente =>
 
 var app = builder.Build();
 
-app.UseFileServer();
+app.UseFileServer(new FileServerOptions
+{
+    StaticFileOptions =
+    {
+        OnPrepareResponse = arquivo => arquivo.Context.Response.Headers.CacheControl = "no-cache"
+    }
+});
 app.MapHealthChecks("/health");
 app.MapPost("/api/solicitacoes", ApisResultados.EnviarAsync);
 app.MapGet("/api/resultados/{solicitacaoId:guid}", ApisResultados.ConsultarAsync);
