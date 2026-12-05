@@ -8,6 +8,7 @@ using Produtor.Api;
 const string tituloApi = "FIAP Fase 4 — API Produtora";
 
 var builder = WebApplication.CreateBuilder(args);
+// O OpenAPI descreve a API, e o Scalar apresenta esse contrato em uma interface opcional.
 var documentacaoHabilitada = builder.Configuration.GetValue("Documentacao:Habilitada", builder.Environment.IsDevelopment());
 if (documentacaoHabilitada)
 {
@@ -18,6 +19,7 @@ if (documentacaoHabilitada)
             documento.Info.Title = tituloApi;
             return Task.CompletedTask;
         });
+        // Descreve as notas como números JSON, de acordo com o contrato aceito pelo endpoint.
         opcoes.AddSchemaTransformer((esquema, contexto, _) =>
         {
             if (contexto.JsonTypeInfo.Type == typeof(decimal?))
@@ -30,12 +32,15 @@ if (documentacaoHabilitada)
     });
 }
 builder.Services.AddHealthChecks();
+// Cada ambiente informa o endereço e as credenciais do RabbitMQ pela seção RabbitMq.
 builder.Services.AddOptions<RabbitMqTransportOptions>().BindConfiguration("RabbitMq");
+// A validação no startup impede que um prazo de envio fora da faixa chegue ao endpoint.
 builder.Services.AddOptions<OpcoesEnvio>()
     .BindConfiguration("Mensageria")
     .Validate(opcoes => opcoes.PrazoEnvioSegundos is >= 1 and <= 30,
         "Mensageria:PrazoEnvioSegundos deve estar entre 1 e 30.")
     .ValidateOnStart();
+// Inicia o barramento com a aplicação para que a prontidão reflita a conexão assim que possível.
 builder.Services.AddMassTransit(mensageria =>
 {
     mensageria.UsingRabbitMq((_, rabbitMq) => rabbitMq.AutoStart = true);
@@ -49,11 +54,13 @@ if (documentacaoHabilitada)
     app.MapScalarApiReference(opcoes => opcoes.WithTitle(tituloApi).DisableAgent());
 }
 
+// A sonda /health verifica o processo. A sonda /ready inclui a conexão de mensageria.
 app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/ready", new HealthCheckOptions
 {
     ResultStatusCodes = { [HealthStatus.Degraded] = StatusCodes.Status503ServiceUnavailable }
 });
+// O fluxo HTTP encerra no aceite do envio. O cálculo fica a cargo do consumidor.
 app.MapPost("/solicitacoes", Solicitacoes.CriarAsync)
     .WithName("CriarSolicitacao")
     .WithTags("Solicitações")

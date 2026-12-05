@@ -3,11 +3,19 @@ using System.Text.Json.Serialization;
 
 namespace Contratos;
 
+/// <summary>
+/// Mensagem compartilhada entre produtor e consumidor. O identificador acompanha as notas
+/// da publicação no RabbitMQ até a consulta do resultado.
+/// </summary>
+/// <param name="SolicitacaoId">Identificador de correlação criado pelo produtor.</param>
+/// <param name="Nota1">Primeira nota validada pelo produtor.</param>
+/// <param name="Nota2">Segunda nota validada pelo produtor.</param>
 public sealed record SolicitacaoResultadoAcademico(
     Guid SolicitacaoId,
     [property: JsonConverter(typeof(NotaJsonConverter))] decimal Nota1,
     [property: JsonConverter(typeof(NotaJsonConverter))] decimal Nota2)
 {
+    /// <summary>Nome usado pelo produtor no envio e pelo consumidor no endpoint de recepção.</summary>
     public const string Fila = "processar-resultados";
 }
 
