@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Resultado acadêmico | FIAP 5NETT — Fase 4</title>
     <link rel="stylesheet" href="/estilos.css">
-    <script src="/solicitacoes.js" defer></script>
+    <script src="/solicitacoes.js" type="module"></script>
 </head>
 <body>
     <header class="barra">
@@ -72,6 +72,28 @@
                 <button class="secundario" type="button" id="consultar" hidden>Consultar novamente</button>
             </section>
         </div>
+
+        <section class="cartao historico" aria-labelledby="titulo-historico">
+            <h2 id="titulo-historico">Histórico de solicitações</h2>
+            <p class="apoio" id="ajuda-historico">Envios feitos neste navegador. O status atualiza automaticamente.</p>
+            <table aria-labelledby="titulo-historico" aria-describedby="ajuda-historico">
+                <thead>
+                    <tr>
+                        <th scope="col" aria-sort="descending">Envio</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Resultado</th>
+                    </tr>
+                </thead>
+                <tbody id="historico-linhas">
+                    <tr><td colspan="3">Nenhuma solicitação enviada.</td></tr>
+                </tbody>
+            </table>
+            <nav class="historico-paginacao" aria-label="Páginas do histórico" id="historico-paginacao" hidden>
+                <button type="button" id="historico-anterior">Anterior</button>
+                <span id="historico-pagina" aria-live="polite"></span>
+                <button type="button" id="historico-proxima">Próxima</button>
+            </nav>
+        </section>
     </main>
 </body>
 </html>

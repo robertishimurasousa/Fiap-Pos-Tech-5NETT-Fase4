@@ -387,6 +387,90 @@ output {
     background: #f3eafe26;
 }
 
+.historico {
+    margin-top: clamp(1rem, 2.5vw, 1.5rem);
+}
+
+.historico table {
+    width: 100%;
+    margin-top: 1.25rem;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: .9rem;
+}
+
+.historico th, .historico td {
+    padding: .7rem .65rem;
+    border-bottom: 1px solid var(--borda);
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+
+.historico thead {
+    color: var(--texto-suave);
+    background: #f7f3fc;
+    font-size: .8rem;
+}
+
+.historico thead th:first-child {
+    width: 50%;
+}
+
+.historico th[scope="row"] {
+    font-weight: 650;
+}
+
+.historico code {
+    color: var(--texto-suave);
+    font-size: .75rem;
+    font-weight: 400;
+}
+
+.historico td[colspan] {
+    color: var(--texto-suave);
+}
+
+.historico-status {
+    display: inline-block;
+    padding: .2rem .55rem;
+    border-radius: .45rem;
+    background: #fff1d5;
+    color: #73440c;
+    font-size: .8rem;
+    font-weight: 700;
+}
+
+.historico-status[data-processado="true"] {
+    background: #e5f5eb;
+    color: #205a38;
+}
+
+.historico-paginacao {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .6rem;
+    margin-top: 1rem;
+    color: var(--texto-suave);
+    font-size: .85rem;
+}
+
+.historico-paginacao button {
+    color: var(--destaque);
+    background: #f7f3fc;
+    border-color: var(--borda);
+}
+
+.historico-paginacao button:hover:not(:disabled) {
+    background: #ece4fa;
+}
+
+.historico-paginacao button:disabled {
+    opacity: .56;
+    cursor: default;
+}
+
 @media (max-width: 44rem) {
     .limite {
         width: calc(100% - 2rem);
@@ -398,6 +482,32 @@ output {
 
     .primario {
         width: 100%;
+    }
+
+    .historico th, .historico td {
+        padding-inline: .3rem;
+    }
+
+    .historico thead th:first-child {
+        width: 39%;
+    }
+
+    .historico thead th:nth-child(2) {
+        width: 33%;
+    }
+
+    .historico-status {
+        padding-inline: .3rem;
+        font-size: .72rem;
+    }
+
+    .historico-paginacao {
+        justify-content: center;
+        gap: .35rem;
+    }
+
+    .historico-paginacao button {
+        padding-inline: .65rem;
     }
 }
 
