@@ -335,7 +335,7 @@ dt {
     font-weight: 660;
 }
 
-code {
+.dados code {
     display: block;
     margin-top: .25rem;
     color: #f1e8ff;
@@ -391,53 +391,89 @@ output {
     margin-top: clamp(1rem, 2.5vw, 1.5rem);
 }
 
+.historico-lista {
+    margin-top: 1.25rem;
+    border: 1px solid var(--borda);
+    border-radius: 1rem;
+    overflow: hidden;
+}
+
 .historico table {
     width: 100%;
-    margin-top: 1.25rem;
     border-collapse: collapse;
     table-layout: fixed;
     font-size: .9rem;
 }
 
 .historico th, .historico td {
-    padding: .7rem .65rem;
-    border-bottom: 1px solid var(--borda);
+    padding: .7rem 1rem;
     text-align: start;
     overflow-wrap: anywhere;
 }
 
 .historico thead {
-    color: var(--texto-suave);
-    background: #f7f3fc;
-    font-size: .8rem;
+    color: #4a3c66;
+    background: #f3eef9;
+    font-size: .875rem;
 }
 
 .historico thead th:first-child {
-    width: 50%;
+    width: 46%;
+}
+
+.historico thead th:nth-child(2) {
+    width: 24%;
+}
+
+.historico tbody tr {
+    border-top: 1px solid var(--borda);
+}
+
+.historico tbody tr:nth-child(even) {
+    background: #fcfaff;
 }
 
 .historico th[scope="row"] {
     font-weight: 650;
 }
 
+.historico time {
+    font-variant-numeric: tabular-nums;
+}
+
 .historico code {
-    color: var(--texto-suave);
-    font-size: .75rem;
+    display: block;
+    margin-top: .2rem;
+    color: #554966;
+    font-size: .78rem;
     font-weight: 400;
 }
 
 .historico td[colspan] {
+    padding-block: 1.5rem;
+    text-align: center;
     color: var(--texto-suave);
 }
 
 .historico-status {
     display: inline-block;
-    padding: .2rem .55rem;
-    border-radius: .45rem;
+    padding: .18rem .55rem;
+    border-radius: 2rem;
     background: #fff1d5;
     color: #73440c;
     font-size: .8rem;
     font-weight: 700;
+}
+
+.historico-status::before {
+    display: inline-block;
+    width: .35rem;
+    height: .35rem;
+    margin-inline-end: .38rem;
+    border-radius: 50%;
+    background: currentColor;
+    vertical-align: .1em;
+    content: "";
 }
 
 .historico-status[data-processado="true"] {
@@ -451,14 +487,21 @@ output {
     align-items: center;
     flex-wrap: wrap;
     gap: .6rem;
-    margin-top: 1rem;
+    padding: .65rem .8rem;
+    border-top: 1px solid var(--borda);
+    background: #faf7fe;
     color: var(--texto-suave);
     font-size: .85rem;
 }
 
+#historico-pagina {
+    margin-inline-end: auto;
+    font-variant-numeric: tabular-nums;
+}
+
 .historico-paginacao button {
     color: var(--destaque);
-    background: #f7f3fc;
+    background: #fff;
     border-color: var(--borda);
 }
 
@@ -484,8 +527,12 @@ output {
         width: 100%;
     }
 
+    .historico {
+        padding-inline: 1rem;
+    }
+
     .historico th, .historico td {
-        padding-inline: .3rem;
+        padding-inline: .4rem;
     }
 
     .historico thead th:first-child {
@@ -501,13 +548,17 @@ output {
         font-size: .72rem;
     }
 
+    .historico-status::before {
+        display: none;
+    }
+
     .historico-paginacao {
-        justify-content: center;
         gap: .35rem;
+        padding-inline: .6rem;
     }
 
     .historico-paginacao button {
-        padding-inline: .65rem;
+        padding-inline: .5rem;
     }
 }
 

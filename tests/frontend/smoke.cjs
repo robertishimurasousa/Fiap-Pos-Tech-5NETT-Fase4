@@ -28,6 +28,22 @@ async function enviar(pagina, nota1 = "6", nota2 = "8") {
     await pagina.getByRole("button", { name: "Enviar notas" }).click();
 }
 
+test("a página carrega o CSS do histórico sem reutilizar o endereço antigo", async (t) => {
+    const pagina = await abrirPagina(t, { width: 1280, height: 850 });
+    const [folha] = await Promise.all([
+        pagina.waitForResponse(resposta => resposta.request().resourceType() === "stylesheet" && resposta.ok()),
+        pagina.goto(baseUrl)
+    ]);
+    assert.notEqual(folha.url(), new URL("/estilos.css", baseUrl).href);
+    assert.match(folha.headers()["cache-control"] || "", /\bno-cache\b/);
+    const tabela = pagina.getByRole("table", { name: "Histórico de solicitações" });
+    const preencheCartao = await tabela.evaluate(elemento => {
+        const cartao = elemento.closest("section");
+        return elemento.clientWidth > cartao.clientWidth * 0.85;
+    });
+    assert.equal(preencheCartao, true);
+});
+
 test("usa as APIs reais para enviar as notas e exibir a média", async (t) => {
     const pagina = await abrirPagina(t);
     await pagina.goto(baseUrl);
