@@ -2,9 +2,9 @@
 
 Atividade substitutiva da **Pós Tech em Arquitetura de Sistemas .NET com Azure**. O projeto demonstra a comunicação assíncrona entre dois microsserviços ASP.NET Core com MassTransit e RabbitMQ. Uma tela permite enviar duas notas e consultar o resultado pelo identificador recebido no envio.
 
-[Arquitetura](#arquitetura) · [Cenário e contratos](#cenário-e-contratos) · [Docker Compose](#execução-no-docker-compose) · [Kubernetes](#execução-no-kubernetes) · [APM no New Relic](#monitorar-os-serviços-net-no-new-relic) · [Imagens no Docker Hub](#imagens-no-docker-hub) · [Validação](#validação) · [Demonstração em vídeo](#demonstração-em-vídeo)
+[Arquitetura](#arquitetura) · [Cenário e contratos](#cenário-e-contratos) · [Docker Compose](#execução-no-docker-compose) · [Kubernetes](#execução-no-kubernetes) · [APM no New Relic](#monitorar-os-serviços-net-no-new-relic) · [Imagens no Docker Hub](#imagens-no-docker-hub) · [Validação](#validação) · [Vídeo e PDF](#demonstração-em-vídeo)
 
-O fluxo foi validado localmente no Docker Compose e no Kubernetes do Docker Desktop. A gravação da demonstração é a próxima etapa da atividade.
+O fluxo foi validado localmente no Docker Compose e no Kubernetes do Docker Desktop.
 
 ## Arquitetura
 
@@ -428,7 +428,12 @@ Para testar o frontend pelo Ingress HTTPS, use `FASE4_FRONTEND_URL=https://fiap-
 
 ## Demonstração em vídeo
 
-O entregável acadêmico é o vídeo mostrando o envio pelo produtor, a mensagem aguardando no RabbitMQ e o processamento pelo consumidor. O [roteiro de ponta a ponta](#roteiro-de-ponta-a-ponta) descreve a sequência para registrar o mesmo ID na tela e nos logs. O link do vídeo será acrescentado aqui após a gravação.
+- [Assistir à demonstração da Fase 4 no YouTube](https://www.youtube.com/watch?v=NizISGT8JdA)
+- [Abrir ou baixar o PDF de entrega](docs/entrega/FIAP-5NETT-Fase4-Entrega.pdf)
+
+A demonstração acadêmica acompanha o envio pelo produtor, a mensagem aguardando no RabbitMQ e o processamento pelo consumidor no Kubernetes local. O [roteiro de ponta a ponta](#roteiro-de-ponta-a-ponta) descreve como repetir o fluxo e conferir o mesmo ID no resultado e nos logs.
+
+O PDF reúne o acesso ao vídeo e ao código, o diagrama da arquitetura e as evidências do ensaio no Kubernetes e da validação automatizada.
 
 ## Segurança e licença
 
